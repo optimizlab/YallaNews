@@ -15,6 +15,7 @@ import 'services/prayer/athan_service.dart';
 import 'services/prayer/adhan_audio_service.dart';
 import 'services/prayer/adhan_service.dart';
 import 'services/prayer/provider.dart';
+import 'services/reward_ad_service.dart';
 import 'services/platform_stubs.dart';
 import 'services/server_api_service.dart';
 import 'services/yalla_engine_service.dart';
@@ -81,6 +82,9 @@ Future<void> main() async {
   // the database. This runs independently of the UI and never triggers an API
   // call as a consequence of opening the Athan screen.
   await AthanService.instance.initialize();
+  // Initialize the reward ad service so rewarded interstitials can preload and
+  // show when users meet engagement thresholds (2+ articles read, 5+ seconds).
+  unawaited(RewardAdService.instance.initialize());
   // Initialize the embedded AI engine (yalla_core) so Ask This News can use it
   // for grounded answers. Failures are swallowed — the chat falls back offline.
   unawaited(AIService.instance.initialize().catchError((_) => null));

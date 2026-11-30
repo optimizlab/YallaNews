@@ -6,6 +6,7 @@
 #include "../include/article_brain.h"
 #include "../include/article_rebuilder.h"
 #include "../include/http_fetcher.h"
+#include "../include/gemma_backend.h"
 #include "../../../windows/yalla_engine/arabic_nlp.h"
 #include <cstring>
 #include <iostream>
@@ -342,6 +343,63 @@ NEWSBRAIN_EXPORT int newsbrain_is_real_news(const char* title, const char* conte
     }
 
     return 1;
+}
+
+NEWSBRAIN_EXPORT int newsbrain_gemma_load(
+    const char* model_path,
+    int32_t ctx_size,
+    int32_t n_gpu_layers,
+    int32_t n_threads
+) {
+    return gemma_backend_load(model_path, ctx_size, n_gpu_layers, n_threads);
+}
+
+NEWSBRAIN_EXPORT void newsbrain_gemma_unload() {
+    gemma_backend_unload();
+}
+
+NEWSBRAIN_EXPORT int newsbrain_gemma_is_loaded() {
+    return gemma_backend_is_loaded();
+}
+
+NEWSBRAIN_EXPORT const char* newsbrain_gemma_classify(
+    const char* title,
+    const char* content,
+    const char* summary
+) {
+    return gemma_backend_classify(title, content, summary);
+}
+
+NEWSBRAIN_EXPORT double newsbrain_gemma_sentiment(const char* text) {
+    return gemma_backend_sentiment(text);
+}
+
+NEWSBRAIN_EXPORT const char* newsbrain_gemma_summarize(
+    const char* text,
+    int32_t max_length
+) {
+    return gemma_backend_summarize(text, max_length);
+}
+
+NEWSBRAIN_EXPORT int newsbrain_gemma_is_real_news(
+    const char* title,
+    const char* content,
+    const char* summary,
+    const char* url
+) {
+    return gemma_backend_is_real_news(title, content, summary, url);
+}
+
+NEWSBRAIN_EXPORT void newsbrain_gemma_free_string(const char* str) {
+    gemma_backend_free_string(str);
+}
+
+NEWSBRAIN_EXPORT const char* newsbrain_gemma_version() {
+    return gemma_backend_version();
+}
+
+NEWSBRAIN_EXPORT const char* newsbrain_gemma_last_error() {
+    return gemma_backend_last_error();
 }
 
 } // extern "C"

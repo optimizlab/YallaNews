@@ -12,6 +12,8 @@
 #include <sstream>
 #include <string>
 
+#include "../include/gemma_backend.h"
+
 namespace newsbrain {
 
 HybridIntelligenceEngine::HybridIntelligenceEngine(
@@ -822,8 +824,59 @@ std::string HybridIntelligenceEngine::buildTinyLlmPrompt(
 }
 
 std::string HybridIntelligenceEngine::invokeTinyLlm(const std::string& prompt) {
-    return "{\"is_real_news\": true, \"event_type\": \"unspecified\", "
-           "\"confidence\": 0.5, \"reasoning\": \"TinyLLM not integrated\"}";
+    if (!config_.enable_tiny_llm || config_.model_path.empty()) {
+        return "{\"is_real_news\": true, \"event_type\": \"unspecified\", "
+               "\"confidence\": 0.5, \"reasoning\": \"Gemma not configured\"}";
+    }
+
+    // Load Gemma if not already loaded via the C API
+    if (!gemma_backend_is_loaded()) {
+        int rc = gemma_backend_load(
+            config_.model_path.c_str(),
+            4096,
+            0, // n_gpu_layers (CPU only by default)
+            4  // n_threads
+        );
+        if (rc != 0) {
+            std::ostringstream oss;
+            oss << "{\"is_real_news\": true, \"event_type\": \"unspecified\", "
+                << "\"confidence\": 0.5, \"reasoning\": \"Gemma load failed: "
+                << gemma_backend_last_error() << "\"}";
+            return oss.str();
+        }
+    }
+
+    // Build a classification-style prompt from the generic prompt
+    // Extract title/body/summary hints from the prompt for Gemma
+    std::string title, body, summary;
+    size_t t_pos = prompt.find("Title: ");
+    size_t b_pos = prompt.find("Body: ");
+    size_t s_pos = prompt.find("Summary: ");
+    if (t_pos != std::string::npos) {
+        size_t end = prompt.find("\n", t_pos);
+        title = prompt.substr(t_pos + 7, (end == std::string::npos) ? std::string::npos : end - t_pos - 7);
+    }
+    if (b_pos != std::string::npos) {
+        size_t end = prompt.find("\n", b_pos);
+        body = prompt.substr(b_pos + 6, (end == std::string::npos) ? std::string::npos : end - b_pos - 6);
+    }
+    if (s_pos != std::string::npos) {
+        size_t end = prompt.find("\n", s_pos);
+        summary = prompt.substr(s_pos + 9, (end == std::string::npos) ? std::string::npos : end - s_pos - 9);
+    }
+
+    // Use Gemma classify to get structured JSON
+    const char* result = gemma_backend_classify(title.c_str(), body.c_str(), summary.c_str());
+    std::string response;
+    if (result) {
+        response = result;
+        gemma_backend_free_string(result);
+    }
+    if (response.empty()) {
+        response = "{\"is_real_news\": true, \"event_type\": \"unspecified\", "
+                   "\"confidence\": 0.5, \"reasoning\": \"Gemma returned empty\"}";
+    }
+    return response;
 }
 
 void HybridIntelligenceEngine::parseTinyLlmResponse(

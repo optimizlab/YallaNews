@@ -1,7 +1,18 @@
 {
 	"InstallScripts" : 
 	[
-		"D:/FLUTTER_PROJECTS/YallaNews/windows/news_brain/build/cmake_install.cmake"
+		"D:/FLUTTER_PROJECTS/YallaNews/windows/news_brain/build/cmake_install.cmake",
+		"D:/FLUTTER_PROJECTS/YallaNews/windows/news_brain/build/llama_build/cmake_install.cmake",
+		"D:/FLUTTER_PROJECTS/YallaNews/windows/news_brain/build/llama_build/ggml/cmake_install.cmake",
+		"D:/FLUTTER_PROJECTS/YallaNews/windows/news_brain/build/llama_build/ggml/src/cmake_install.cmake",
+		"D:/FLUTTER_PROJECTS/YallaNews/windows/news_brain/build/llama_build/ggml/src/ggml-cpu/cmake_install.cmake",
+		"D:/FLUTTER_PROJECTS/YallaNews/windows/news_brain/build/llama_build/src/cmake_install.cmake",
+		"D:/FLUTTER_PROJECTS/YallaNews/windows/news_brain/build/llama_build/vendor/cmake_install.cmake",
+		"D:/FLUTTER_PROJECTS/YallaNews/windows/news_brain/build/llama_build/vendor/hash/cmake_install.cmake",
+		"D:/FLUTTER_PROJECTS/YallaNews/windows/news_brain/build/llama_build/vendor/miniaudio/cmake_install.cmake",
+		"D:/FLUTTER_PROJECTS/YallaNews/windows/news_brain/build/llama_build/vendor/nlohmann/cmake_install.cmake",
+		"D:/FLUTTER_PROJECTS/YallaNews/windows/news_brain/build/llama_build/vendor/sheredom/cmake_install.cmake",
+		"D:/FLUTTER_PROJECTS/YallaNews/windows/news_brain/build/llama_build/vendor/stb/cmake_install.cmake"
 	],
 	"Parallel" : false
 }

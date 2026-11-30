@@ -8,9 +8,8 @@ import 'package:path/path.dart' as p;
 import '../models/news_model.dart';
 import '../models/news_source.dart';
 import '../services/yalla_engine_service.dart';
-import '../services/news_intelligence.dart';
+import '../services/gemma_service.dart';
 import '../services/arabic_normalizer.dart';
-import '../services/category_service.dart';
 import '../services/knowledge_extraction_service.dart';
 import '../database/news_db.dart';
 
@@ -367,9 +366,10 @@ class ArabicNewsProcessor {
       .toList();
   }
   
-  /// Classify articles using news intelligence service
+  /// Classify articles using Gemma AI (offline, via newsBrain C++ backend)
   Future<List<NewsModel>> _classifyArticles(List<NewsModel> articles) async {
     final List<NewsModel> classified = [];
+    final gemma = GemmaService.instance;
     
     for (final article in articles) {
       if (!_isRunning) break;
@@ -380,14 +380,46 @@ class ArabicNewsProcessor {
 
         final updatedStructuredData = Map<String, dynamic>.from(article.structuredData);
         updatedStructuredData['language'] = detectedLanguage;
+        updatedStructuredData['ai_engine'] = 'gemma';
 
-        final IntelligenceResult intelligence = await NewsIntelligence.extractAsync(
-          article.title,
-          article.content,
-          article.summary,
-          validCategoryIds: CategoryService.instance.categoryIds,
-        );
-        
+        // Classify via Gemma
+        Map<String, dynamic>? classification;
+        try {
+          classification = await gemma.classifyArticle(
+            title: article.title,
+            content: article.content,
+            summary: article.summary,
+          );
+        } catch (e) {
+          _log('[WARN] Gemma classify failed for ${article.url}: $e');
+        }
+
+        String category = 'General';
+        double confidence = 0.0;
+        String reasoning = '';
+        if (classification != null) {
+          category = (classification['category'] ?? 'General').toString();
+          confidence = (classification['confidence'] as num?)?.toDouble() ?? 0.0;
+          reasoning = (classification['reasoning'] ?? '').toString();
+        }
+        // Fallback: keep existing category if Gemma didn't return one
+        if (category == 'General' || category.isEmpty) {
+          category = article.category.isNotEmpty ? article.category : 'General';
+        }
+
+        // Sentiment via Gemma
+        double sentiment = 0.0;
+        try {
+          sentiment = await gemma.analyzeSentiment(
+            '${article.title} ${article.summary}',
+          );
+        } catch (e) {
+          _log('[WARN] Gemma sentiment failed for ${article.url}: $e');
+        }
+
+        updatedStructuredData['gemma_confidence'] = confidence;
+        updatedStructuredData['gemma_reasoning'] = reasoning;
+
         final NewsModel classifiedArticle = NewsModel(
           url: article.url,
           title: article.title,
@@ -395,15 +427,15 @@ class ArabicNewsProcessor {
           summary: article.summary,
           content: article.content,
           imageUrl: article.imageUrl,
-          category: intelligence.category,
-          sentiment: intelligence.sentiment,
+          category: category,
+          sentiment: sentiment,
           keywords: article.keywords,
           logs: article.logs,
           author: article.author,
           publishDate: article.publishDate,
-          eventType: intelligence.eventType,
-          subcategory: intelligence.subcategory,
-          entities: intelligence.entities.map((e) => e.value).toList(),
+          eventType: article.eventType,
+          subcategory: article.subcategory,
+          entities: article.entities,
           structuredData: updatedStructuredData,
           intelligenceJson: article.intelligenceJson,
           sourceCount: article.sourceCount,

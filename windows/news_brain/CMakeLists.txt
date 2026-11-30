@@ -13,6 +13,7 @@ set(NEWS_BRAIN_SOURCES
     src/article_brain.cpp
     src/article_rebuilder.cpp
     src/news_brain.cpp
+    src/generation/gemma_backend.cpp
     ../yalla_engine/arabic_nlp.cpp
 )
 
@@ -24,6 +25,8 @@ add_library(newsBrain SHARED
 target_include_directories(newsBrain PUBLIC
     include
     ../yalla_engine
+    ../../third_party/llama.cpp/include
+    ../../third_party/llama.cpp/common
 )
 
 target_compile_definitions(newsBrain PRIVATE
@@ -33,6 +36,10 @@ target_compile_definitions(newsBrain PRIVATE
 if(WIN32)
     target_link_libraries(newsBrain PRIVATE winhttp)
 endif()
+
+# Link llama.cpp (static) for Gemma offline inference
+add_subdirectory(../../third_party/llama.cpp llama_build)
+target_link_libraries(newsBrain PRIVATE llama)
 
 # CLI executable
 add_executable(news_brain_cli

@@ -22,6 +22,7 @@ import 'yalla_engine_service.dart';
 import 'news_uri_parser.dart';
 import 'news_intelligence.dart';
 import 'app_settings.dart';
+import 'gemma_service.dart';
 import 'server_api_service.dart';
 import 'category_service.dart';
 import 'connectivity_service.dart';
@@ -460,11 +461,27 @@ Future<Map<String, dynamic>> _extractArticleFromHtml(
     formatted['content']!.isEmpty ? decodedContent : formatted['content']!,
   );
   final classificationText = '$formattedTitle $formattedSummary';
-  final detectedCategory = await NewsIntelligence.classifyCategory(
-    classificationText,
-    url: pageUrl,
-    title: cleanedTitle,
-  );
+  final gemma = GemmaService.instance;
+  String detectedCategory = 'General';
+  if (gemma.isAvailable) {
+    try {
+      final result = await gemma.classifyArticle(
+        title: cleanedTitle,
+        content: classificationText,
+        summary: '',
+      );
+      if (result != null) {
+        detectedCategory = (result['category'] ?? 'General').toString();
+      }
+    } catch (_) {}
+  }
+  if (detectedCategory == 'General' || detectedCategory.isEmpty) {
+    detectedCategory = await NewsIntelligence.classifyCategory(
+      classificationText,
+      url: pageUrl,
+      title: cleanedTitle,
+    );
+  }
 
   return {
     'success': true,
@@ -1175,6 +1192,9 @@ class BackgroundCrawlerService {
           try {
             await ServerApiService.updateSourceCrawlTime(source.url);
           } catch (_) {}
+          try {
+            await db.updateSourceLastCrawled(source.url);
+          } catch (_) {}
           if (quality != null && quality > 0) {
             try {
               await ServerApiService.updateSourceScore(source.url, quality);
@@ -1211,7 +1231,7 @@ class BackgroundCrawlerService {
       SourceSchedule(
         sourceUrl: 'https://www.hespress.com',
         sourceName: 'Hespress',
-        refreshInterval: const Duration(hours: 1),
+        refreshInterval: const Duration(minutes: 30),
         maxCandidatesPerRun: 50,
         maxDownloadsPerRun: 10,
         priority: 100,
@@ -1220,7 +1240,7 @@ class BackgroundCrawlerService {
       SourceSchedule(
         sourceUrl: 'https://www.almasryalyoum.com',
         sourceName: 'Al Masry Al Youm',
-        refreshInterval: const Duration(hours: 1),
+        refreshInterval: const Duration(minutes: 30),
         maxCandidatesPerRun: 50,
         maxDownloadsPerRun: 10,
         priority: 90,
@@ -1238,7 +1258,7 @@ class BackgroundCrawlerService {
       SourceSchedule(
         sourceUrl: 'https://www.lemonde.fr',
         sourceName: 'Le Monde',
-        refreshInterval: const Duration(hours: 1),
+        refreshInterval: const Duration(minutes: 30),
         maxCandidatesPerRun: 50,
         maxDownloadsPerRun: 10,
         priority: 95,
@@ -1247,7 +1267,7 @@ class BackgroundCrawlerService {
       SourceSchedule(
         sourceUrl: 'https://www.reuters.com',
         sourceName: 'Reuters',
-        refreshInterval: const Duration(hours: 1),
+        refreshInterval: const Duration(minutes: 30),
         maxCandidatesPerRun: 50,
         maxDownloadsPerRun: 10,
         priority: 90,
@@ -1256,7 +1276,7 @@ class BackgroundCrawlerService {
       SourceSchedule(
         sourceUrl: 'https://www.aljazeera.net',
         sourceName: 'Al Jazeera',
-        refreshInterval: const Duration(hours: 1),
+        refreshInterval: const Duration(minutes: 30),
         maxCandidatesPerRun: 50,
         maxDownloadsPerRun: 10,
         priority: 95,
@@ -1632,7 +1652,7 @@ class BackgroundCrawlerService {
       }
 
       final validCategoryIds = CategoryService.instance.categoryIds;
-      final classifiedCategory = await NewsIntelligence.classifyCategory(
+      final classifiedCategory = await _gemmaClassifyCategory(
         '${currentArticle.title} ${currentArticle.summary}',
         url: currentArticle.url,
         title: currentArticle.title,
@@ -1734,6 +1754,51 @@ class BackgroundCrawlerService {
       '[CRAWL PASS 3] Complete. Success: $successCount, Failures: $failureCount, Quality: ${quality.toStringAsFixed(2)}, Queue remaining: ${_candidateQueue.length}.',
     );
     return quality;
+  }
+
+  /// Classify an article category using Gemma (offline AI), with fallback to
+  /// rule-based NewsIntelligence when Gemma is unavailable.
+  Future<String> _gemmaClassifyCategory(
+    String text, {
+    String? url,
+    String? title,
+    List<String>? validCategoryIds,
+  }) async {
+    final gemma = GemmaService.instance;
+    if (gemma.isAvailable) {
+      try {
+        final result = await gemma.classifyArticle(
+          title: title ?? '',
+          content: text,
+          summary: '',
+        );
+        if (result != null) {
+          final category = (result['category'] ?? 'General').toString();
+          if (category.isNotEmpty && category != 'General') {
+            // Respect valid category IDs if provided
+            if (validCategoryIds != null && validCategoryIds.isNotEmpty) {
+              for (final id in validCategoryIds) {
+                if (id.toLowerCase() == category.toLowerCase()) return id;
+                if (id.toLowerCase().replaceAll(' ', '_') ==
+                    category.toLowerCase().replaceAll(' ', '_')) {
+                  return id;
+                }
+              }
+              // Fall back to first valid category if no match
+              return validCategoryIds.first;
+            }
+            return category;
+          }
+        }
+      } catch (_) {}
+    }
+    // Fallback to rule-based classification
+    return NewsIntelligence.classifyCategory(
+      text,
+      url: url,
+      title: title,
+      validCategoryIds: validCategoryIds,
+    );
   }
 
   Future<void> _publishValidatedArticle(

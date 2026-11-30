@@ -1,0 +1,11 @@
+{
+"rules": [
+{
+"primary-output": "llama_build/vendor/hash/CMakeFiles/vendor-hash.dir/hash.cpp.o",
+"requires": [
+]
+}
+],
+"version": 0,
+"revision": 0
+}

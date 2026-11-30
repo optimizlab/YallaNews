@@ -1,0 +1,1073 @@
+{
+	"bmi-installation" : null,
+	"compiler-frontend-variant" : "GNU",
+	"compiler-id" : "GNU",
+	"compiler-simulate-id" : "",
+	"config" : "Release",
+	"cxx-modules" : {},
+	"database-info" : null,
+	"dir-cur-bld" : "D:/FLUTTER_PROJECTS/YallaNews/windows/news_brain/build/llama_build/src",
+	"dir-cur-src" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src",
+	"dir-top-bld" : "D:/FLUTTER_PROJECTS/YallaNews/windows/news_brain/build",
+	"dir-top-src" : "D:/FLUTTER_PROJECTS/YallaNews/windows/news_brain",
+	"exports" : [],
+	"forward-modules-from-target-dirs" : [],
+	"include-dirs" : 
+	[
+		"D:\\FLUTTER_PROJECTS\\YallaNews\\third_party\\llama.cpp\\src\\.",
+		"llama_build\\src",
+		"D:\\FLUTTER_PROJECTS\\YallaNews\\third_party\\llama.cpp\\src\\..\\include",
+		"D:\\FLUTTER_PROJECTS\\YallaNews\\third_party\\llama.cpp\\ggml\\src\\..\\include"
+	],
+	"language" : "CXX",
+	"linked-target-dirs" : [],
+	"module-dir" : "D:/FLUTTER_PROJECTS/YallaNews/windows/news_brain/build/llama_build/src/CMakeFiles/llama.dir",
+	"sources" : 
+	{
+		"llama_build/src/CMakeFiles/llama.dir/llama-adapter.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/llama-adapter.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/llama-arch.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/llama-arch.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/llama-batch.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/llama-batch.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/llama-chat.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/llama-chat.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/llama-context.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/llama-context.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/llama-cparams.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/llama-cparams.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/llama-grammar.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/llama-grammar.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/llama-graph.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/llama-graph.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/llama-hparams.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/llama-hparams.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/llama-impl.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/llama-impl.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/llama-io.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/llama-io.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/llama-kv-cache-dsa-iswa.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/llama-kv-cache-dsa-iswa.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/llama-kv-cache-dsa.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/llama-kv-cache-dsa.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/llama-kv-cache-dsv4.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/llama-kv-cache-dsv4.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/llama-kv-cache-iswa.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/llama-kv-cache-iswa.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/llama-kv-cache-msa.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/llama-kv-cache-msa.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/llama-kv-cache.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/llama-kv-cache.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/llama-memory-hybrid-idx.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/llama-memory-hybrid-idx.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/llama-memory-hybrid-iswa.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/llama-memory-hybrid-iswa.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/llama-memory-hybrid.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/llama-memory-hybrid.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/llama-memory-recurrent.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/llama-memory-recurrent.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/llama-memory.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/llama-memory.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/llama-mmap.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/llama-mmap.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/llama-model-loader.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/llama-model-loader.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/llama-model-saver.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/llama-model-saver.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/llama-model.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/llama-model.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/llama-moe-cache.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/llama-moe-cache.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/llama-quant.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/llama-quant.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/llama-sampler.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/llama-sampler.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/llama-vocab.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/llama-vocab.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/llama.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/llama.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/afmoe.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/afmoe.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/apertus.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/apertus.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/arcee.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/arcee.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/arctic.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/arctic.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/arwkv7.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/arwkv7.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/baichuan.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/baichuan.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/bailingmoe.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/bailingmoe.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/bailingmoe2.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/bailingmoe2.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/bailingmoe3.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/bailingmoe3.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/beam.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/beam.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/bert.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/bert.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/bitnet.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/bitnet.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/bloom.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/bloom.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/chameleon.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/chameleon.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/chatglm.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/chatglm.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/clef.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/clef.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/clip.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/clip.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/clover-moe.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/clover-moe.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/codeshell.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/codeshell.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/cogvlm.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/cogvlm.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/cohere2.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/cohere2.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/cohere2moe.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/cohere2moe.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/command-r.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/command-r.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/dbrx.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/dbrx.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/deci.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/deci.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/deepseek.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/deepseek.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/deepseek2.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/deepseek2.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/deepseek2ocr.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/deepseek2ocr.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/deepseek32.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/deepseek32.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/deepseek4.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/deepseek4.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/deepseek41.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/deepseek41.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/delta-net-base.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/delta-net-base.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/dflash.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/dflash.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/dots1.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/dots1.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/dots3note.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/dots3note.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/dream.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/dream.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/eagle3.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/eagle3.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/ernie4-5-moe.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/ernie4-5-moe.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/ernie4-5.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/ernie4-5.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/eurobert.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/eurobert.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/exaone-moe.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/exaone-moe.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/exaone.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/exaone.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/exaone4.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/exaone4.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/falcon-h1.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/falcon-h1.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/falcon.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/falcon.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/flint.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/flint.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/gemma-embedding.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/gemma-embedding.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/gemma-embedding2.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/gemma-embedding2.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/gemma.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/gemma.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/gemma2.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/gemma2.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/gemma3.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/gemma3.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/gemma3n.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/gemma3n.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/gemma4-assistant.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/gemma4-assistant.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/gemma4.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/gemma4.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/glm-dsa.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/glm-dsa.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/glm4-moe.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/glm4-moe.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/glm4.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/glm4.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/glm5-next.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/glm5-next.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/gpt2.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/gpt2.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/gptneox.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/gptneox.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/granite-hybrid.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/granite-hybrid.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/granite-moe.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/granite-moe.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/granite-swa.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/granite-swa.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/granite-switch.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/granite-switch.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/granite.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/granite.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/grok.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/grok.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/grovemoe.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/grovemoe.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/hrm-text.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/hrm-text.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/hunyuan-dense.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/hunyuan-dense.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/hunyuan-moe.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/hunyuan-moe.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/hunyuan-vl.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/hunyuan-vl.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/hy-v3.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/hy-v3.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/hy-v4.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/hy-v4.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/internlm2.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/internlm2.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/jais.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/jais.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/jais2.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/jais2.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/jamba.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/jamba.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/jina-bert-v2.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/jina-bert-v2.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/jina-bert-v3.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/jina-bert-v3.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/k2-horizon.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/k2-horizon.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/kimi-k3.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/kimi-k3.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/kimi-k31.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/kimi-k31.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/kimi-linear.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/kimi-linear.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/kolibri1.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/kolibri1.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/laguna.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/laguna.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/lfm-base.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/lfm-base.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/lfm2.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/lfm2.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/lfm2moe.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/lfm2moe.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/lfm3.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/lfm3.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/limite.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/limite.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/llada-moe.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/llada-moe.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/llada.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/llada.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/llama-embed.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/llama-embed.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/llama.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/llama.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/llama4.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/llama4.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/maincoder.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/maincoder.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/maion-coder.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/maion-coder.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/mamba-base.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/mamba-base.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/mamba.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/mamba.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/mamba2.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/mamba2.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/maple.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/maple.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/mellum.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/mellum.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/metis16.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/metis16.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/mimo2.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/mimo2.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/minicpm.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/minicpm.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/minicpm3.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/minicpm3.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/minimax-01.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/minimax-01.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/minimax-m2.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/minimax-m2.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/minimax-m3.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/minimax-m3.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/mistral-large4.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/mistral-large4.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/mistral3.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/mistral3.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/mistral4.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/mistral4.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/modern-bert.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/modern-bert.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/mpt.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/mpt.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/muse-glimmer.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/muse-glimmer.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/muse-spark.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/muse-spark.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/nanbeige.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/nanbeige.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/nemotron-h-moe.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/nemotron-h-moe.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/nemotron-h.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/nemotron-h.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/nemotron.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/nemotron.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/neo-bert.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/neo-bert.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/nomic-bert-moe.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/nomic-bert-moe.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/nomic-bert.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/nomic-bert.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/olmo.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/olmo.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/olmo2.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/olmo2.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/olmoe.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/olmoe.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/openai-moe.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/openai-moe.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/openelm.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/openelm.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/orion.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/orion.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/paddleocr.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/paddleocr.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/pangu-embed.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/pangu-embed.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/phi2.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/phi2.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/phi3.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/phi3.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/phimoe.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/phimoe.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/plamo.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/plamo.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/plamo2.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/plamo2.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/plamo3.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/plamo3.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/plm.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/plm.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/pockettts.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/pockettts.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/qwen.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/qwen.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/qwen2.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/qwen2.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/qwen2moe.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/qwen2moe.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/qwen2vl.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/qwen2vl.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/qwen3.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/qwen3.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/qwen35.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/qwen35.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/qwen35moe.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/qwen35moe.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/qwen3moe.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/qwen3moe.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/qwen3next.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/qwen3next.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/qwen3tts.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/qwen3tts.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/qwen3vl.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/qwen3vl.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/qwen3vlmoe.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/qwen3vlmoe.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/qwen4exp.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/qwen4exp.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/refact.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/refact.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/ricursive.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/ricursive.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/rnd1.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/rnd1.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/rwkv6-base.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/rwkv6-base.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/rwkv6.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/rwkv6.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/rwkv6qwen2.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/rwkv6qwen2.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/rwkv7-base.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/rwkv7-base.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/rwkv7.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/rwkv7.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/seed-oss.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/seed-oss.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/sensenova-u1.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/sensenova-u1.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/smallthinker.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/smallthinker.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/smollm3.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/smollm3.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/spark2-5.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/spark2-5.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/stablelm.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/stablelm.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/starcoder.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/starcoder.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/starcoder2.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/starcoder2.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/step35.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/step35.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/t5.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/t5.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/t5encoder.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/t5encoder.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/talkie.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/talkie.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/vllm-decision2.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/vllm-decision2.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/wavtokenizer-dec.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/wavtokenizer-dec.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/xing4-0.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/xing4-0.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/models/xverse.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/models/xverse.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/unicode-data.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/unicode-data.cpp"
+		},
+		"llama_build/src/CMakeFiles/llama.dir/unicode.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/src/unicode.cpp"
+		}
+	}
+}

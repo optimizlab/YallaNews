@@ -31,7 +31,10 @@ class ImageValidatorService {
     'placeholder', 'default', 'spinner', 'loading', '1x1', 'pixel',
     'thumb_small', 'svg', 'favicon', 'profile-pic', 'coat-of-arms',
     'watermark', 'badge', 'microsite', 'ad-banner', 'ad_banner',
-    'broken_image', 'placehold.co'
+    'broken_image', 'placehold.co',
+    'facebook', 'twitter', 'whatsapp', 'telegram', 'sharing', 'sharer',
+    'social-icon', 'share-button', 'share-btn', 'bing.com/sa/simg',
+    'og-image-default', 'default-og', 'site-logo', 'header-logo',
   ];
 
   static const List<String> _badPathSegments = [

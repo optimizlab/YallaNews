@@ -9,7 +9,7 @@ set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -Wl,-z,max-page-size=16384
 add_link_options("-Wl,-z,max-page-size=16384" "-Wl,-z,common-page-size=16384")
 
 if(CMAKE_SYSTEM_NAME STREQUAL "Android")
-    set(CMAKE_CXX_STANDARD 23)
+    set(CMAKE_CXX_STANDARD 17)
     set(CMAKE_CXX_STANDARD_REQUIRED ON)
     set(CMAKE_CXX_EXTENSIONS OFF)
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fPIC")
@@ -68,6 +68,7 @@ set(NEWS_BRAIN_SOURCES
     "${NEWS_BRAIN_ROOT}/src/article_brain.cpp"
     "${NEWS_BRAIN_ROOT}/src/article_rebuilder.cpp"
     "${NEWS_BRAIN_ROOT}/src/news_brain.cpp"
+    "${NEWS_BRAIN_ROOT}/src/generation/gemma_backend.cpp"
 )
 
 add_library(newsBrain SHARED ${NEWS_BRAIN_SOURCES})
@@ -90,6 +91,12 @@ target_include_directories(newsBrain PRIVATE
     ${NEWS_BRAIN_ROOT}/include
     ${YALLA_ENGINE_ROOT}
     ${CMAKE_CURRENT_SOURCE_DIR}/core/include
+    ../../../../../third_party/llama.cpp/include
+    ../../../../../third_party/llama.cpp/common
 )
 
 target_link_libraries(newsBrain PRIVATE android log yalla_engine yalla_core)
+
+# Link llama.cpp (static) for Gemma offline inference
+add_subdirectory(../../../../../third_party/llama.cpp llama_build)
+target_link_libraries(newsBrain PRIVATE llama)

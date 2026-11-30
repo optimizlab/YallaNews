@@ -435,7 +435,17 @@ class MsnImageFetcher {
         lower.contains('favicon') ||
         lower.contains('pixel') ||
         lower.contains('tracking') ||
-        lower.contains('ad.')) return false;
+        lower.contains('ad.') ||
+        lower.contains('facebook') ||
+        lower.contains('twitter') ||
+        lower.contains('whatsapp') ||
+        lower.contains('telegram') ||
+        lower.contains('sharing') ||
+        lower.contains('sharer') ||
+        lower.contains('bing.com/sa/simg') ||
+        lower.contains('social-icon') ||
+        lower.contains('share-button') ||
+        lower.contains('default-og')) return false;
     return true;
   }
 }

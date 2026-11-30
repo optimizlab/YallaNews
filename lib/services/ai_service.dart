@@ -4,8 +4,10 @@
 import 'dart:async';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'ai_ffi.dart'
     show
         YallaAIService,
@@ -40,7 +42,7 @@ class AIService extends ChangeNotifier {
   YallaSummarizerHandle? _summarizer;
   YallaTranslatorHandle? _translator;
 
-  AIModelType _currentModel = AIModelType.qwen3_0_6bQ4;
+  AIModelType _currentModel = AIModelType.gemma2_2bQ4;
   bool _isModelLoaded = false;
   bool _isDownloading = false;
   double _downloadProgress = 0.0;
@@ -102,11 +104,42 @@ class AIService extends ChangeNotifier {
         if (loaded) {
           _isModelLoaded = true;
         }
+      } else {
+        // Model not downloaded yet — start auto-download silently
+        await downloadModel(_currentModel);
       }
     } catch (e) {
-      // Ignore - model might not exist
+      // Ignore - model might not exist, will be downloaded
     }
   }
+
+  /// Returns the local file path for the given model.
+  Future<String> _modelFilePath(AIModelType model) async {
+    final appDir = await getApplicationDocumentsDirectory();
+    final modelsDir = Directory(p.join(appDir.path, 'models'));
+    if (!await modelsDir.exists()) {
+      await modelsDir.create(recursive: true);
+    }
+    return p.join(modelsDir.path, '${model.id}.gguf');
+  }
+
+  /// Check if the model file already exists on disk.
+  Future<bool> _modelFileExists(AIModelType model) async {
+    final path = await _modelFilePath(model);
+    return File(path).existsSync();
+  }
+
+  /// Public wrapper to check if model file exists on disk.
+  Future<bool> isModelFilePublic(AIModelType model) async {
+    return _modelFileExists(model);
+  }
+
+  /// Stream of download progress (0-100). Emits during downloadModel.
+  final StreamController<double> _downloadProgressController =
+      StreamController<double>.broadcast();
+
+  Stream<double> get downloadProgressStream =>
+      _downloadProgressController.stream;
 
   Future<bool> loadModel(AIModelType model) async {
     if (_inferenceEngine == null || _modelManager == null) return false;
@@ -151,7 +184,18 @@ class AIService extends ChangeNotifier {
 
   Future<void> downloadModel(AIModelType model, {Function(double progress)? onProgress}) async {
     if (_modelManager == null) {
-      _lastError = 'Model manager not initialized';
+      await initialize();
+    }
+
+    // Already downloaded?
+    if (await _modelFileExists(model)) {
+      final loaded = await loadModel(model);
+      if (loaded) {
+        _isModelLoaded = true;
+      }
+      _isDownloading = false;
+      _downloadProgress = 1.0;
+      _downloadProgressController.add(100.0);
       notifyListeners();
       return;
     }
@@ -168,17 +212,52 @@ class AIService extends ChangeNotifier {
     notifyListeners();
 
     try {
-      // Note: The actual download requires callback trampoline implementation
-      // For now, we simulate - real implementation needs C callback bridge
-      _lastError = 'Model download not fully implemented - callback trampoline needed';
+      final filePath = await _modelFilePath(model);
+      final uri = Uri.parse(model.url);
+      final request = http.Request('GET', uri);
+      final streamedResponse = await http.Client().send(request);
+
+      if (streamedResponse.statusCode != 200) {
+        throw Exception('HTTP ${streamedResponse.statusCode}: ${streamedResponse.reasonPhrase}');
+      }
+
+      final contentLength = streamedResponse.contentLength ?? 0;
+      final file = File(filePath);
+      final sink = file.openWrite();
+
+      int downloaded = 0;
+      await for (final bytes in streamedResponse.stream) {
+        sink.add(bytes);
+        downloaded += bytes.length;
+        if (contentLength > 0) {
+          final progress = (downloaded / contentLength) * 100.0;
+          _downloadProgress = progress.clamp(0.0, 100.0);
+          onProgress?.call(_downloadProgress);
+          _downloadProgressController.add(_downloadProgress);
+          notifyListeners();
+        }
+      }
+
+      await sink.close();
+
+      // Verify download
+      if (!await _modelFileExists(model)) {
+        throw Exception('Downloaded file not found');
+      }
+
+      _isModelLoaded = await loadModel(model);
       _isDownloading = false;
-      _downloadProgress = 1.0;
+      _downloadProgress = 100.0;
+      _downloadProgressController.add(100.0);
+      _lastError = null;
       notifyListeners();
     } catch (e) {
       _lastError = 'Download failed: $e';
       _isDownloading = false;
       _downloadProgress = 0.0;
+      _downloadProgressController.add(0.0);
       notifyListeners();
+      rethrow;
     }
   }
 
@@ -404,6 +483,7 @@ class AIService extends ChangeNotifier {
 
   @override
   void dispose() {
+    _downloadProgressController.close();
     if (_summarizer != null) YallaAIService.destroySummarizer(_summarizer!);
     if (_translator != null) YallaAIService.destroyTranslator(_translator!);
     if (_inferenceEngine != null) YallaAIService.destroyInferenceEngine(_inferenceEngine!);

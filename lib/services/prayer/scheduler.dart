@@ -140,6 +140,11 @@ class AthanScheduler {
 
   void _onNotificationTapped(NotificationResponse details) {
     final payload = details.payload ?? '';
+    final actionId = details.actionId ?? '';
+    if (actionId == 'inoov.app.yallanews.STOP_ADHAN') {
+      unawaited(AdhanAudioService.instance.stopAdhan());
+      return;
+    }
     if (payload.startsWith('adhan:')) {
       debugPrint('[AthanScheduler] Notification tapped: $payload');
     }
@@ -214,7 +219,7 @@ class AthanScheduler {
     required String prayerName,
   }) {
     const stopAction = AndroidNotificationAction(
-      'stop_adhan',
+      'inoov.app.yallanews.STOP_ADHAN',
       'Stop Adhan',
     );
     return AndroidNotificationDetails(

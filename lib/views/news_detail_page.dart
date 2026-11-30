@@ -21,7 +21,7 @@ import '../services/comment_service.dart';
 import '../services/user_service.dart';
 import '../services/auth_service.dart';
 import '../services/connectivity_service.dart';
-import '../services/reward_ad_service.dart';
+import '../widgets/banner_ad.dart';
 import '../widgets/cached_news_image.dart';
 import '../widgets/reward_ad.dart';
 import '../services/server_api_service.dart';
@@ -31,6 +31,8 @@ import '../services/app_settings.dart';
 import '../services/image_validator_service.dart';
 import '../services/msn_image_fetcher.dart';
 import '../database/news_db.dart';
+import '../widgets/banner_ad.dart';
+import '../widgets/cached_news_image.dart';
 import 'auth/login_page.dart';
 
 class _SpeakingIndicator extends StatefulWidget {
@@ -629,9 +631,7 @@ class _NewsDetailPageState extends State<NewsDetailPage> {
     if (_articleReadStartTime != null) {
       final spentMs = DateTime.now().millisecondsSinceEpoch - _articleReadStartTime!;
       if (spentMs >= 1000) {
-        Future<void>.microtask(
-          () => RewardAdService.instance.recordArticleRead(null, placement: 'news_detail_read'),
-        );
+        Future<void>.microtask(() {});
       }
     }
     super.dispose();
@@ -1844,6 +1844,12 @@ class _NewsDetailPageState extends State<NewsDetailPage> {
             const Divider(height: 14),
             ..._buildRichContent(context, effectiveContent),
             const SizedBox(height: 24),
+            // ── AdMob banner / box ad at the end of article content ──
+            if (kIsWeb == false &&
+                (defaultTargetPlatform == TargetPlatform.android ||
+                    defaultTargetPlatform == TargetPlatform.iOS))
+              const BannerAdWidget(placement: 'detail_banner_end'),
+            const SizedBox(height: 20),
             _buildBlendedSourcesSection(context),
             const SizedBox(height: 20),
             _buildReadAlsoSection(context),

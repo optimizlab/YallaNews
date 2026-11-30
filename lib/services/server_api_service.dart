@@ -4,7 +4,6 @@ import 'dart:io';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/news_model.dart';
-import 'news_intelligence.dart';
 import 'tiny_llm_service.dart';
 import 'yalla_engine_service.dart';
 
@@ -699,8 +698,11 @@ class ServerApiService {
     final rawPublishedAt = data['publishedAt'] ?? data['published_at'] ?? 0;
     // Epoch zero is the API's “unknown date” value, not 1 Jan 1970.
     final publishedAt = rawPublishedAt.toString() == '0' ? '' : rawPublishedAt;
-    // Compute sentiment from actual article text using local NLP
-    final intel = NewsIntelligence.extract(title, content, summary);
+    // Derive event type and subcategory from article text using heuristics
+    final eventType = _deriveEventType(title, content, summary);
+    final subcategory = _deriveSubcategory(
+      title, content, summary, data['category'] ?? 'general',
+    );
     // Original publisher name — taken from the API, never fabricated.
     final displaySourceName = sourceName.isNotEmpty
         ? sourceName
@@ -737,8 +739,8 @@ class ServerApiService {
       publishDate: publishedAt.toString(),
       publishedAt: publishedAt.toString(),
       updatedAt: data['updated_at'] ?? '',
-      eventType: intel.eventType,
-      subcategory: intel.subcategory,
+      eventType: eventType,
+      subcategory: subcategory,
       entities: const [],
       structuredData: {'source_attributions': sourceAttribution},
       intelligenceJson: '',
@@ -893,4 +895,67 @@ class ServerApiService {
     _heartbeatTimer?.cancel();
     _heartbeatTimer = null;
   }
+}
+
+/// Derive a coarse event type from title/content/summary using keyword heuristics.
+String _deriveEventType(String title, String content, String summary) {
+  final lower = '${title} $content $summary'.toLowerCase();
+  final eventKws = [
+    'war', 'conflict', 'attack', 'bomb', 'shooting', 'حرب', 'صراع', 'هجوم',
+    'قنبلة', 'إطلاق نار', 'قصف', 'تدمير',
+    'election', 'vote', 'campaign', 'انتخابات', 'تصويت', 'حملة', 'اقتراع',
+    'match', 'game', 'tournament', 'مباراة', 'بطولة', 'دوري', 'كأس',
+    'concert', 'festival', 'show', 'حفل', 'مهرجان', 'عرض', 'فيلم',
+  ];
+  for (final kw in eventKws) {
+    if (lower.contains(kw)) {
+      if (kw == 'war' || kw == 'conflict' || kw == 'attack' || kw == 'حرب' || kw == 'صراع' || kw == 'هجمات') {
+        return 'Conflict';
+      }
+      if (kw == 'election' || kw == 'vote' || kw == 'انتخابات') {
+        return 'Political';
+      }
+      if (kw == 'match' || kw == 'game' || kw == 'مباراة') {
+        return 'Sports';
+      }
+      if (kw == 'concert' || kw == 'festival' || kw == 'حفل') {
+        return 'Entertainment';
+      }
+    }
+  }
+  return 'General';
+}
+
+/// Derive a subcategory from title/content/summary using keyword heuristics.
+String _deriveSubcategory(
+    String title, String content, String summary, String category) {
+  final lower = '${title} $content $summary'.toLowerCase();
+  if (category.toLowerCase() == 'sport' || category.toLowerCase() == 'sports') {
+    if (lower.contains('football') || lower.contains('soccer') ||
+        lower.contains('كرة القدم') || lower.contains('كورة')) {
+      return 'Football';
+    }
+    if (lower.contains('basketball') || lower.contains('كرة السلة')) {
+      return 'Basketball';
+    }
+    if (lower.contains('tennis') || lower.contains('تنس')) {
+      return 'Tennis';
+    }
+  }
+  if (category.toLowerCase() == 'tech' || category.toLowerCase() == 'technology') {
+    if (lower.contains('ai') || lower.contains('ذكاء اصطناعي') ||
+        lower.contains('artificial intelligence')) {
+      return 'AI';
+    }
+    if (lower.contains('phone') || lower.contains('هاتف') ||
+        lower.contains('smartphone')) {
+      return 'Mobile';
+    }
+  }
+  if (category.toLowerCase() == 'politics' || category.toLowerCase() == 'politics') {
+    if (lower.contains('election') || lower.contains('انتخابات')) {
+      return 'Elections';
+    }
+  }
+  return 'General';
 }

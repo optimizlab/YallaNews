@@ -8,6 +8,7 @@ class NewsSource {
   final String type;
   final String language;
   final int rank;
+  final int lastCrawled;
 
   NewsSource({
     required this.id,
@@ -19,6 +20,7 @@ class NewsSource {
     required this.type,
     required this.language,
     required this.rank,
+    this.lastCrawled = 0,
   });
 
   factory NewsSource.fromMap(Map<String, dynamic> map) {
@@ -32,6 +34,9 @@ class NewsSource {
       type: '${map['type'] ?? 'digital_news'}',
       language: '${map['language'] ?? 'ar'}',
       rank: map['rank'] is int ? map['rank'] as int : int.tryParse('${map['rank']}') ?? 0,
+      lastCrawled: map['last_crawled'] is int
+          ? map['last_crawled'] as int
+          : int.tryParse('${map['last_crawled']}') ?? 0,
     );
   }
 
@@ -46,6 +51,7 @@ class NewsSource {
       'type': type,
       'language': language,
       'rank': rank,
+      'last_crawled': lastCrawled,
     };
   }
 }

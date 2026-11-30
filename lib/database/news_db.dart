@@ -42,7 +42,7 @@ class NewsDatabase {
     try {
     final db = await openDatabase(
       dbPath,
-      version: 24, // v24: publication-date ordering, freshness columns, indexes
+      version: 25, // v25: sources.last_crawled column for per-source crawl tracking
         onCreate: (Database db, int version) async {
             await _createSchema(db);
             try {
@@ -359,6 +359,18 @@ class NewsDatabase {
               );
             } catch (_) {}
           }
+          if (oldVersion < 25) {
+            try {
+              await db.execute(
+                'ALTER TABLE sources ADD COLUMN last_crawled INTEGER NOT NULL DEFAULT 0',
+              );
+            } catch (_) {}
+            try {
+              await db.execute(
+                'CREATE INDEX IF NOT EXISTS idx_sources_last_crawled ON sources(last_crawled)',
+              );
+            } catch (_) {}
+          }
         },
         onOpen: (Database db) async {
           // Older installations may already be at the current schema version
@@ -372,6 +384,14 @@ class NewsDatabase {
               added_at INTEGER NOT NULL
             )
           ''');
+
+          // Ensure sources.last_crawled exists (self-healing for fresh installs
+          // or upgrades that missed the v25 migration).
+          try {
+            await db.execute(
+              'ALTER TABLE sources ADD COLUMN last_crawled INTEGER NOT NULL DEFAULT 0',
+            );
+          } catch (_) {}
 
           // No demo article seeding — only real content from API/crawler.
         },
@@ -779,6 +799,7 @@ class NewsDatabase {
                   ? (s['language'] as List).join(',')
                   : (s['language'] ?? 'ar').toString(),
               'rank': s['rank'] ?? 0,
+              'last_crawled': s['last_crawled'] ?? 0,
             }, conflictAlgorithm: ConflictAlgorithm.replace);
           }
           await batch.commit(noResult: true);
@@ -1384,6 +1405,20 @@ class NewsDatabase {
   /// Returns the timestamp of the most recent article crawled for this source.
   Future<DateTime?> getLastCrawlTime(String sourceUrl) async {
     final db = await database;
+
+    // First check the sources table's last_crawled column (source-level tracking)
+    final sourceRes = await db.rawQuery(
+      'SELECT last_crawled as ts FROM sources WHERE url = ?',
+      [sourceUrl],
+    );
+    if (sourceRes.isNotEmpty) {
+      final ts = sourceRes.first['ts'] as int?;
+      if (ts != null && ts > 0) {
+        return DateTime.fromMillisecondsSinceEpoch(ts);
+      }
+    }
+
+    // Fallback: check the most recent article crawled_at for this source
     final res = await db.rawQuery(
       'SELECT MAX(crawled_at) as ts FROM crawled_articles WHERE source_url = ?',
       [sourceUrl],
@@ -1392,6 +1427,18 @@ class NewsDatabase {
     return (ts != null && ts > 0)
         ? DateTime.fromMillisecondsSinceEpoch(ts)
         : null;
+  }
+
+  /// Updates the source's last_crawled timestamp in the local database.
+  Future<void> updateSourceLastCrawled(String sourceUrl, {int? timestamp}) async {
+    final db = await database;
+    final ts = timestamp ?? DateTime.now().millisecondsSinceEpoch;
+    await db.update(
+      'sources',
+      {'last_crawled': ts},
+      where: 'url = ?',
+      whereArgs: [sourceUrl],
+    );
   }
 
   /// Compute a simple content fingerprint for deduplication:

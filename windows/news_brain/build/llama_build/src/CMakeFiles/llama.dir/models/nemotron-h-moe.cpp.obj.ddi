@@ -1,0 +1,11 @@
+{
+"rules": [
+{
+"primary-output": "llama_build\\src\\CMakeFiles\\llama.dir\\models\\nemotron-h-moe.cpp.obj",
+"requires": [
+]
+}
+],
+"version": 0,
+"revision": 0
+}

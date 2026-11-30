@@ -1,0 +1,11 @@
+{
+"rules": [
+{
+"primary-output": "llama_build\\vendor\\hash\\CMakeFiles\\vendor-hash.dir\\sha1\\sha1.c.obj",
+"requires": [
+]
+}
+],
+"version": 0,
+"revision": 0
+}

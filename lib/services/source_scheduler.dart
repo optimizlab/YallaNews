@@ -19,7 +19,7 @@ class SourceSchedule {
   SourceSchedule({
     required this.sourceUrl,
     required this.sourceName,
-    this.refreshInterval = const Duration(hours: 1),
+    this.refreshInterval = const Duration(minutes: 30),
     this.maxCandidatesPerRun = 50,
     this.maxDownloadsPerRun = 10,
     this.priority = 0,

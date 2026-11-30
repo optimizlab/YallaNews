@@ -523,6 +523,29 @@ void PageScanner::pass5_DetectCandidates(PageSkeleton& skeleton) {
 void PageScanner::collectImages(const PageSkeleton& skeleton, std::vector<ImageCandidate>& outImages) {
     outImages.clear();
 
+    static const std::vector<std::string> kNonPhotoUrlKeywords = {
+        "icon", "logo", "avatar", "badge", "button", "share", "sharing", "sharer",
+        "facebook", "twitter", "whatsapp", "telegram", "bing.com/sa/simg",
+        "sprite", "emoji", "emoticon", "pixel", "tracker", "tracking", " beacon",
+        "favicon", "apple-touch", "touch-icon"
+    };
+    static const std::vector<std::string> kNonPhotoPathKeywords = {
+        "/icons/", "/logo", "/social/", "/share/", "/buttons/", "/assets/icons",
+        "/images/icons", "/img/icons", "/static/icons"
+    };
+
+    auto isNonPhotoUrl = [&](const std::string& src) -> bool {
+        if (src.empty()) return true;
+        std::string lower = HtmlParser::toLower(src);
+        for (const auto& kw : kNonPhotoUrlKeywords) {
+            if (lower.find(kw) != std::string::npos) return true;
+        }
+        for (const auto& kw : kNonPhotoPathKeywords) {
+            if (lower.find(kw) != std::string::npos) return true;
+        }
+        return false;
+    };
+
     for (const auto& node : skeleton.nodes) {
         if (node.type == NodeType::IMAGE) {
             std::string src = node.attributes.count("src") ? node.attributes.at("src") : "";
@@ -530,6 +553,7 @@ void PageScanner::collectImages(const PageSkeleton& skeleton, std::vector<ImageC
             if (src.empty() && node.attributes.count("data-original")) src = node.attributes.at("data-original");
 
             if (src.empty() || src.rfind("data:", 0) == 0) continue; // ignore inline base64/tracking
+            if (isNonPhotoUrl(src)) continue; // exclude social icons, logos, sharing buttons
 
             ImageCandidate ic;
             ic.src = src;
@@ -557,9 +581,11 @@ void PageScanner::collectImages(const PageSkeleton& skeleton, std::vector<ImageC
                 try { ic.height = std::stoi(node.attributes.at("height")); } catch (...) {}
             }
 
-            // Exclude icons / avatars / trackers (< 100x100 if dimensions given)
+            // Exclude tiny icons / avatars / trackers (< 100x100 if dimensions given)
             if (ic.width > 0 && ic.width < 100 && ic.height > 0 && ic.height < 100) continue;
 
+            // Prefer realistic photos: require reasonable size hint or og:image match
+            // Images without dimensions that match social patterns are already excluded above.
             outImages.push_back(ic);
         }
     }

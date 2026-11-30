@@ -8,6 +8,7 @@ import '../models/news_source.dart';
 import '../services/yalla_engine_service.dart';
 import '../services/news_uri_parser.dart';
 import '../services/news_intelligence.dart';
+import '../services/gemma_service.dart';
 import '../services/app_settings.dart';
 import '../services/arabic_normalizer.dart';
 import '../services/category_service.dart';
@@ -233,7 +234,7 @@ class _SourceArticlesPageState extends State<SourceArticlesPage> {
                 }
                 final article = NewsModel.fromJson(artResult, artUrl);
                 final String classificationText = '${article.title} ${article.summary} ${article.content}';
-                final String detectedCategory = await NewsIntelligence.classifyCategory(classificationText, url: artUrl, validCategoryIds: CategoryService.instance.categoryIds);
+                final String detectedCategory = await _gemmaClassifyCategory(classificationText, url: artUrl, validCategoryIds: CategoryService.instance.categoryIds);
                 final classifiedArticle = article.copyWith(category: detectedCategory);
                 widget.engineService.addLog("[CATEGORY] Detected: \"$detectedCategory\" for URL: $artUrl");
 
@@ -359,6 +360,46 @@ class _SourceArticlesPageState extends State<SourceArticlesPage> {
     final db = NewsDatabase.instance;
     await db.clearArticlesForSource(widget.source.url);
     await _crawlSource();
+  }
+
+  /// Classify an article category using Gemma (offline AI), with fallback to
+  /// rule-based NewsIntelligence when Gemma is unavailable.
+  Future<String> _gemmaClassifyCategory(
+    String text, {
+    String? url,
+    List<String>? validCategoryIds,
+  }) async {
+    final gemma = GemmaService.instance;
+    if (gemma.isAvailable) {
+      try {
+        final result = await gemma.classifyArticle(
+          title: url ?? '',
+          content: text,
+          summary: '',
+        );
+        if (result != null) {
+          final category = (result['category'] ?? 'General').toString();
+          if (category.isNotEmpty && category != 'General') {
+            if (validCategoryIds != null && validCategoryIds.isNotEmpty) {
+              for (final id in validCategoryIds) {
+                if (id.toLowerCase() == category.toLowerCase()) return id;
+                if (id.toLowerCase().replaceAll(' ', '_') ==
+                    category.toLowerCase().replaceAll(' ', '_')) {
+                  return id;
+                }
+              }
+              return validCategoryIds.first;
+            }
+            return category;
+          }
+        }
+      } catch (_) {}
+    }
+    return NewsIntelligence.classifyCategory(
+      text,
+      url: url,
+      validCategoryIds: validCategoryIds,
+    );
   }
 
   @override

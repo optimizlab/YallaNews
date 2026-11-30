@@ -71,6 +71,28 @@ NEWSBRAIN_EXPORT double newsbrain_score_article_quality(const char* title, const
 // Parameters: title, content, summary, url (url may be nullptr).
 NEWSBRAIN_EXPORT int newsbrain_is_real_news(const char* title, const char* content, const char* summary, const char* url);
 
+// ---- Gemma (offline AI brain) ----
+// Load a Gemma GGUF model into memory. Returns 0 on success, nonzero on failure.
+NEWSBRAIN_EXPORT int newsbrain_gemma_load(const char* model_path, int32_t ctx_size, int32_t n_gpu_layers, int32_t n_threads);
+// Unload the Gemma model and free memory.
+NEWSBRAIN_EXPORT void newsbrain_gemma_unload();
+// Returns 1 if a Gemma model is loaded, 0 otherwise.
+NEWSBRAIN_EXPORT int newsbrain_gemma_is_loaded();
+// Classify an article using Gemma. Returns JSON string (caller frees with newsbrain_gemma_free_string).
+NEWSBRAIN_EXPORT const char* newsbrain_gemma_classify(const char* title, const char* content, const char* summary);
+// Analyze sentiment using Gemma. Returns double between -1.0 and 1.0.
+NEWSBRAIN_EXPORT double newsbrain_gemma_sentiment(const char* text);
+// Summarize text using Gemma. Returns JSON string (caller frees with newsbrain_gemma_free_string).
+NEWSBRAIN_EXPORT const char* newsbrain_gemma_summarize(const char* text, int32_t max_length);
+// Determine if item is real news using Gemma. Returns 1 for real news, 0 otherwise.
+NEWSBRAIN_EXPORT int newsbrain_gemma_is_real_news(const char* title, const char* content, const char* summary, const char* url);
+// Free a string allocated by newsbrain_gemma_* functions.
+NEWSBRAIN_EXPORT void newsbrain_gemma_free_string(const char* str);
+// Get Gemma backend version string.
+NEWSBRAIN_EXPORT const char* newsbrain_gemma_version();
+// Get last Gemma error message.
+NEWSBRAIN_EXPORT const char* newsbrain_gemma_last_error();
+
 #ifdef __cplusplus
 }
 #endif

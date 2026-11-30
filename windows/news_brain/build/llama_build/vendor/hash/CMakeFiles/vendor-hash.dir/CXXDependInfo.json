@@ -1,0 +1,36 @@
+{
+	"bmi-installation" : null,
+	"compiler-frontend-variant" : "GNU",
+	"compiler-id" : "GNU",
+	"compiler-simulate-id" : "",
+	"config" : "Release",
+	"cxx-modules" : {},
+	"database-info" : null,
+	"dir-cur-bld" : "D:/FLUTTER_PROJECTS/YallaNews/windows/news_brain/build/llama_build/vendor/hash",
+	"dir-cur-src" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/vendor/hash",
+	"dir-top-bld" : "D:/FLUTTER_PROJECTS/YallaNews/windows/news_brain/build",
+	"dir-top-src" : "D:/FLUTTER_PROJECTS/YallaNews/windows/news_brain",
+	"exports" : [],
+	"forward-modules-from-target-dirs" : [],
+	"include-dirs" : 
+	[
+		"D:\\FLUTTER_PROJECTS\\YallaNews\\third_party\\llama.cpp\\vendor\\hash\\..",
+		"D:\\FLUTTER_PROJECTS\\YallaNews\\third_party\\llama.cpp\\vendor\\hash\\."
+	],
+	"language" : "CXX",
+	"linked-target-dirs" : [],
+	"module-dir" : "D:/FLUTTER_PROJECTS/YallaNews/windows/news_brain/build/llama_build/vendor/hash/CMakeFiles/vendor-hash.dir",
+	"sources" : 
+	{
+		"llama_build/vendor/hash/CMakeFiles/vendor-hash.dir/hash.cpp.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/vendor/hash/hash.cpp"
+		},
+		"llama_build/vendor/hash/CMakeFiles/vendor-hash.dir/sha1/sha1.c.obj" : 
+		{
+			"language" : "CXX",
+			"source" : "D:/FLUTTER_PROJECTS/YallaNews/third_party/llama.cpp/vendor/hash/sha1/sha1.c"
+		}
+	}
+}
