@@ -779,8 +779,12 @@ class NewsDatabase {
     print('[NewsDatabase] Seeded ${demoArticles.length} demo articles.');
   }
 
+  static String? sourcesLoadError;
+
   Future<List<NewsSource>> getAllSources({bool syncApi = true}) async {
     final db = await database;
+
+    sourcesLoadError = null;
 
     if (syncApi) {
       try {
@@ -803,93 +807,19 @@ class NewsDatabase {
             }, conflictAlgorithm: ConflictAlgorithm.replace);
           }
           await batch.commit(noResult: true);
+        } else {
+          sourcesLoadError = 'No sources available from the server.';
         }
       } catch (_) {
-        // Fallback to local DB if API unavailable
+        sourcesLoadError = 'Unable to reach the news sources server.';
       }
     }
 
     final List<Map<String, dynamic>> maps = await db.query('sources');
     if (maps.isEmpty) {
-      // No sources from API or local DB — seed default fallback sources so the
-      // crawler always has something to crawl.
-      await _insertDefaultSources(db);
-      final fallbackMaps = await db.query('sources');
-      return fallbackMaps.map((map) => NewsSource.fromMap(map)).toList();
+      return <NewsSource>[];
     }
     return maps.map((map) => NewsSource.fromMap(map)).toList();
-  }
-
-  static const List<Map<String, String>> _defaultSources = [
-    {
-      'country': 'Morocco',
-      'country_code': 'MA',
-      'name': 'Hespress',
-      'url': 'https://www.hespress.com',
-      'category': 'general_news',
-      'type': 'digital_news',
-      'language': 'ar',
-      'rank': '100',
-    },
-    {
-      'country': 'Egypt',
-      'country_code': 'EG',
-      'name': 'Al Masry Al Youm',
-      'url': 'https://www.almasryalyoum.com',
-      'category': 'general_news',
-      'type': 'digital_news',
-      'language': 'ar',
-      'rank': '90',
-    },
-    {
-      'country': 'Tunisia',
-      'country_code': 'TN',
-      'name': 'Mosaique FM',
-      'url': 'https://www.mosaiquefm.net',
-      'category': 'general_news',
-      'type': 'digital_news',
-      'language': 'ar',
-      'rank': '80',
-    },
-    {
-      'country': 'France',
-      'country_code': 'FR',
-      'name': 'Le Monde',
-      'url': 'https://www.lemonde.fr',
-      'category': 'general_news',
-      'type': 'digital_news',
-      'language': 'fr',
-      'rank': '95',
-    },
-    {
-      'country': 'United States',
-      'country_code': 'US',
-      'name': 'Reuters',
-      'url': 'https://www.reuters.com',
-      'category': 'general_news',
-      'type': 'digital_news',
-      'language': 'en',
-      'rank': '90',
-    },
-  ];
-
-  Future<void> _insertDefaultSources(dynamic db) async {
-    final batch = db.batch();
-    int id = 1;
-    for (final s in _defaultSources) {
-      batch.insert('sources', {
-        'id': id++,
-        'country': s['country'] ?? '',
-        'country_code': s['country_code'] ?? '',
-        'name': s['name'] ?? '',
-        'url': s['url'] ?? '',
-        'category': s['category'] ?? 'general_news',
-        'type': s['type'] ?? 'digital_news',
-        'language': s['language'] ?? 'ar',
-        'rank': int.tryParse(s['rank'] ?? '0') ?? 0,
-      }, conflictAlgorithm: ConflictAlgorithm.replace);
-    }
-    await batch.commit(noResult: true);
   }
 
   Future<List<NewsSource>> getAllSourcesPaginated({
@@ -919,9 +849,13 @@ class NewsDatabase {
             }, conflictAlgorithm: ConflictAlgorithm.replace);
           }
           await batch.commit(noResult: true);
+        } else if (page == 1) {
+          sourcesLoadError = 'No sources available from the server.';
         }
       } catch (_) {
-        // Fallback to local DB if API unavailable
+        if (page == 1) {
+          sourcesLoadError = 'Unable to reach the news sources server.';
+        }
       }
     }
 
@@ -932,16 +866,6 @@ class NewsDatabase {
       offset: offset,
       orderBy: 'id DESC',
     );
-    if (maps.isEmpty && page == 1) {
-      await _insertDefaultSources(db);
-      final fallbackMaps = await db.query(
-        'sources',
-        limit: limit,
-        offset: offset,
-        orderBy: 'id DESC',
-      );
-      return fallbackMaps.map((map) => NewsSource.fromMap(map)).toList();
-    }
     return maps.map((map) => NewsSource.fromMap(map)).toList();
   }
 

@@ -670,6 +670,27 @@ class CityRegistry {
       longitude: 103.8198,
       timeZone: 'Asia/Singapore',
     ),
+    // Spain (Europe/Madrid)
+    CityEntry(
+      slug: 'madrid',
+      countrySlug: 'spain',
+      countryIso: 'ES',
+      countryName: 'Spain',
+      cityName: 'Madrid',
+      latitude: 40.4168,
+      longitude: -3.7038,
+      timeZone: 'Europe/Madrid',
+    ),
+    CityEntry(
+      slug: 'barcelona',
+      countrySlug: 'spain',
+      countryIso: 'ES',
+      countryName: 'Spain',
+      cityName: 'Barcelona',
+      latitude: 41.3851,
+      longitude: 2.1734,
+      timeZone: 'Europe/Madrid',
+    ),
   ];
 
   /// All known cities.

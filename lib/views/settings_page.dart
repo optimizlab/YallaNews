@@ -108,7 +108,7 @@ class _SettingsPageState extends State<SettingsPage> {
   bool _isSupportedVoice(Map<String, String> voice) {
     final locale = (voice['locale'] ?? '').toLowerCase().replaceAll('_', '-');
     final language = locale.split('-').first;
-    return const {'ar', 'fr', 'en', 'tr'}.contains(language);
+    return const {'ar', 'fr', 'en', 'tr', 'es'}.contains(language);
   }
 
   void _onAppSettingsChanged() {
@@ -161,6 +161,8 @@ class _SettingsPageState extends State<SettingsPage> {
                 _buildLanguageOption('fr'),
                 const SizedBox(height: 8),
                 _buildLanguageOption('tr'),
+                const SizedBox(height: 8),
+                _buildLanguageOption('es'),
                 const SizedBox(height: 24),
                 _buildToggleOption(
                   l10n.translate('darkMode'),
@@ -280,6 +282,10 @@ class _SettingsPageState extends State<SettingsPage> {
       case 'tr':
         title = l10n.translate('languageTurkish');
         subtitle = l10n.translate('turkish');
+        break;
+      case 'es':
+        title = l10n.translate('languageSpanish');
+        subtitle = l10n.translate('spanish');
         break;
       default:
         title = languageCode;

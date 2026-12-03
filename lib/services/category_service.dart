@@ -363,6 +363,8 @@ class CategoryService extends ChangeNotifier {
         (category['nameEn'] ?? category['name_en'])?.toString().trim() ?? '';
     final nameFr =
         (category['nameFr'] ?? category['name_fr'])?.toString().trim() ?? '';
+    final nameEs =
+        (category['nameEs'] ?? category['name_es'])?.toString().trim() ?? '';
     final nameTr =
         (category['nameTr'] ?? category['name_tr'])?.toString().trim() ?? '';
 
@@ -404,12 +406,22 @@ class CategoryService extends ChangeNotifier {
         if (name.isNotEmpty) return name;
         if (nameEn.isNotEmpty) return nameEn;
         break;
+      case 'es':
+        if (nameEs.isNotEmpty) return nameEs;
+        final esTr = translations['es'];
+        if (esTr != null && esTr.isNotEmpty) return esTr;
+        final l10nTr = AppLocalizations.of(context).translate(id);
+        if (l10nTr != id && l10nTr.isNotEmpty) return l10nTr;
+        if (name.isNotEmpty) return name;
+        if (nameEn.isNotEmpty) return nameEn;
+        break;
     }
 
     final fallback = <String, String>{
       'ar': nameAr.isNotEmpty ? nameAr : name,
       'en': nameEn.isNotEmpty ? nameEn : name,
       'fr': nameFr.isNotEmpty ? nameFr : name,
+      'es': nameEs.isNotEmpty ? nameEs : name,
       'tr': nameTr.isNotEmpty ? nameTr : name,
     }[localeCode];
     if (fallback != null && fallback.isNotEmpty) return fallback;
@@ -430,6 +442,8 @@ class CategoryService extends ChangeNotifier {
           (category['nameEn'] ?? category['name_en'])?.toString().trim() ?? '',
       'fr':
           (category['nameFr'] ?? category['name_fr'])?.toString().trim() ?? '',
+      'es':
+          (category['nameEs'] ?? category['name_es'])?.toString().trim() ?? '',
       'tr':
           (category['nameTr'] ?? category['name_tr'])?.toString().trim() ?? '',
     };

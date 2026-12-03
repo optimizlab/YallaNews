@@ -134,7 +134,7 @@ class AdhanAudioService : Service(), MediaPlayer.OnCompletionListener, MediaPlay
                     .build()
             )
             try {
-                val fd = assets.openFd("audio/adhan/$assetName")
+                val fd = assets.openFd("flutter_assets/audio/adhan/$assetName")
                 setDataSource(fd.fileDescriptor, fd.startOffset, fd.length)
                 fd.close()
                 prepare()

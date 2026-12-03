@@ -70,18 +70,41 @@ Future<void> main() async {
     } catch (_) {}
   }
   // Restore the user's login session before the UI is built so a connected
-  // user stays logged in across app restarts.
-  await AuthService.instance.init();
-  await AdhanService.instance.init();
-  await AdhanAudioService.instance.init();
+  // user stays logged in across app restarts. Failures here must never block
+  // runApp(), otherwise a transient network error on relaunch produces a
+  // white screen instead of the UI.
+  try {
+    await AuthService.instance.init();
+  } catch (e, stack) {
+    debugPrint('[AuthService] init failed: $e\n$stack');
+  }
+  try {
+    await AdhanService.instance.init();
+  } catch (e, stack) {
+    debugPrint('[AdhanService] init failed: $e\n$stack');
+  }
+  try {
+    await AdhanAudioService.instance.init();
+  } catch (e, stack) {
+    debugPrint('[AdhanAudioService] init failed: $e\n$stack');
+  }
   // Restore saved preferences (theme mode, locale, ...) before the UI is built
   // so the selected theme is applied on all views from the first frame.
-  await AppSettings.instance.loadSettings();
+  try {
+    await AppSettings.instance.loadSettings();
+  } catch (e, stack) {
+    debugPrint('[AppSettings] loadSettings failed: $e\n$stack');
+  }
   // Initialize the offline-first Athan system: populate the local database on
   // first install, run monthly sync/recovery, and schedule native alarms from
   // the database. This runs independently of the UI and never triggers an API
-  // call as a consequence of opening the Athan screen.
-  await AthanService.instance.initialize();
+  // call as a consequence of opening the Athan screen. Failures are swallowed
+  // so a slow/unreachable API cannot white-screen the app on relaunch.
+  try {
+    await AthanService.instance.initialize();
+  } catch (e, stack) {
+    debugPrint('[AthanService] initialize failed: $e\n$stack');
+  }
   // Initialize the reward ad service so rewarded interstitials can preload and
   // show when users meet engagement thresholds (2+ articles read, 5+ seconds).
   unawaited(RewardAdService.instance.initialize());
@@ -360,6 +383,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         Locale('en'),
         Locale('fr'),
         Locale('tr'),
+        Locale('es'),
       ],
       navigatorObservers: <NavigatorObserver>[_TTSRouteObserver()],
       home: _initialPage ?? const SplashPage(),

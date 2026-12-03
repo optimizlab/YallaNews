@@ -342,7 +342,7 @@ class _HomePageState extends State<HomePage> {
       _isSearchActive = false;
     });
 
-    await _loadData(skipCachedArticles: true);
+    await _loadData(skipCachedArticles: false);
   }
 
   Future<void> _applyBlendedArticles(List<NewsModel> rawList) async {
@@ -406,26 +406,38 @@ class _HomePageState extends State<HomePage> {
 
   /// News and Magazines policy requires current content and clear publisher
   /// attribution. Articles without either are not shown in the feed.
+  ///
+  /// Language is a preference, not a hard gate: when the selected language has
+  /// no compliant articles, fall back to all compliant articles so the feed
+  /// never shows zero results just because the server has no stories in the
+  /// chosen language (e.g. Spanish with only Arabic sources available).
   List<NewsModel> _filterPolicyCompliantArticles(Iterable<NewsModel> articles) {
     final selectedLanguage = AppSettings.instance.locale?.languageCode;
-    return articles.where((article) {
+    final selectedLang = selectedLanguage?.toLowerCase() ?? '';
+
+    final compliant = articles.where((article) {
       final hasPublisher =
           article.sourceName.trim().isNotEmpty ||
           article.displaySourceName.trim().isNotEmpty ||
           article.authorName.trim().isNotEmpty ||
           article.author.trim().isNotEmpty;
-      final articleLang = article.language.trim().toLowerCase();
-      final selectedLang = selectedLanguage?.toLowerCase() ?? '';
-      final languageMatches =
-          selectedLang.isNotEmpty &&
-          articleLang.isNotEmpty &&
-          articleLang == selectedLang;
       // The server may legitimately have no original publication timestamp.
       // Keep such articles visible; only reject a known, genuinely stale date.
       return hasPublisher &&
-          languageMatches &&
           (article.publicationDate == null || article.isWithinMonths(3));
     }).toList();
+
+    if (selectedLang.isNotEmpty) {
+      final languageMatched = compliant.where((article) {
+        final articleLang = article.language.trim().toLowerCase();
+        return articleLang.isNotEmpty && articleLang == selectedLang;
+      }).toList();
+      if (languageMatched.isNotEmpty) {
+        return languageMatched;
+      }
+    }
+
+    return compliant;
   }
 
   void _flushPendingArticles() {
@@ -594,6 +606,7 @@ class _HomePageState extends State<HomePage> {
 
       // ─── 1. Load from our server API first ───
       List<NewsModel> serverArticles = <NewsModel>[];
+      bool serverFromCountryFallback = false;
       try {
         final countryCode = AppSettings.instance.countryCode.isNotEmpty
             ? AppSettings.instance.countryCode
@@ -611,15 +624,25 @@ class _HomePageState extends State<HomePage> {
         ).timeout(const Duration(seconds: 20));
         debugPrint('[HOME] Server returned ${serverArticles.length} articles (cc=$countryCode city=$city)');
 
-        // Fallback: if filtered request returns nothing, retry without filters
-        // (API may not support country/city params yet).
+        // Fallback: if filtered request returns nothing, fall back to language
+        // only, and vice versa to country only if language has no articles.
         if (serverArticles.isEmpty && (countryCode != null || city != null)) {
           serverArticles = await ServerApiService.getNews(
             limit: 50,
             page: 1,
             language: language,
           ).timeout(const Duration(seconds: 20));
-          debugPrint('[HOME] Fallback server returned ${serverArticles.length} articles (no filters)');
+          debugPrint('[HOME] Fallback server returned ${serverArticles.length} articles (language only)');
+        }
+        if (serverArticles.isEmpty && countryCode != null && (language == null || language.isEmpty)) {
+          serverArticles = await ServerApiService.getNews(
+            limit: 50,
+            page: 1,
+            countryCode: countryCode,
+          ).timeout(const Duration(seconds: 20));
+          debugPrint(
+            '[HOME] Fallback server returned ${serverArticles.length} articles (country only, no language filter)');
+          serverFromCountryFallback = true;
         }
       } catch (e) {
         debugPrint('[HOME] Server API load failed: $e');
@@ -633,6 +656,30 @@ class _HomePageState extends State<HomePage> {
         // Persist server articles to local DB so the cache stays fresh.
         await _saveArticlesToLocalDb(validServer);
         rawList = validServer;
+
+        // If server articles came from a country-only fallback (different
+        // language than requested), also load local DB articles for the
+        // requested language so Spanish (or other) articles already cached
+        // are not missing from the feed.
+        if (serverFromCountryFallback &&
+            language != null &&
+            language.isNotEmpty) {
+          final dbArticles = await db.getAllArticles(
+            limit: 100,
+            language: language,
+          );
+          final validDb = _filterPolicyCompliantArticles(
+            dbArticles.where(_isValidArticle),
+          );
+          final serverUrls = rawList.map((a) => a.url).toSet();
+          final newDb = validDb
+              .where((a) => !serverUrls.contains(a.url))
+              .toList();
+          rawList.addAll(newDb);
+          debugPrint(
+            '[HOME] Merged ${newDb.length} local DB articles (language=$language) with ${serverArticles.length} server articles',
+          );
+        }
       } else if (!skipCachedArticles) {
         // Fall back to stored local DB when the server has no news.
         final articleCount = await db.getArticleCount();
@@ -642,13 +689,14 @@ class _HomePageState extends State<HomePage> {
             limit: 100,
             language: language,
           );
+          final languageFiltered = cachedArticles.where(_isValidArticle);
+          final validCached = languageFiltered.isNotEmpty && language != null
+              ? languageFiltered
+              : cachedArticles.where(_isValidArticle);
+          rawList = _filterPolicyCompliantArticles(validCached);
           if (loadGeneration != _dataLoadGeneration) return;
-          final validCached = _filterPolicyCompliantArticles(
-            cachedArticles.where(_isValidArticle),
-          );
-          rawList = validCached;
           debugPrint(
-            '[HOME] Loaded ${validCached.length} articles from local cache',
+            '[HOME] Loaded ${rawList.length} articles from local cache',
           );
         } else {
           rawList = <NewsModel>[];
@@ -683,7 +731,8 @@ class _HomePageState extends State<HomePage> {
           .blendArticlesAsync(validatedArticles);
 
       // ─── 6. Push new/blended articles to our server ───
-      await _pushArticlesToApi(blendedArticles);
+      // Fire-and-forget: never block the UI on server uploads.
+      unawaited(_pushArticlesToApi(blendedArticles));
 
       // ─── 7. Trending ───
       List<NewsModel> trending = <NewsModel>[];
@@ -791,11 +840,9 @@ class _HomePageState extends State<HomePage> {
         );
       }
 
-      // Validate + LLM regenerate each article before saving to our server.
-      final cleaned = await _validateAndRegenerateArticles(uploadable);
-
+      // Articles are already validated/blended by the caller — push directly.
       int pushed = 0;
-      for (final article in cleaned) {
+      for (final article in uploadable) {
         try {
           await ServerApiService.saveArticle(
             article,
@@ -804,9 +851,8 @@ class _HomePageState extends State<HomePage> {
         } catch (e) {
           debugPrint('[HOME] Push failed: ${article.url} | $e');
         }
-        await Future.delayed(const Duration(milliseconds: 200));
       }
-      debugPrint('[HOME] Pushed $pushed/${cleaned.length} articles to API');
+      debugPrint('[HOME] Pushed $pushed/${uploadable.length} articles to API');
     } catch (_) {}
   }
 
@@ -891,6 +937,7 @@ class _HomePageState extends State<HomePage> {
           unawaited(
             BackgroundCrawlerService.instance.startSilentCrawl(
               engineService: widget.engineService,
+              context: context,
               requireWifi: false,
               onComplete: () {
                 if (mounted && _pendingArticles.isNotEmpty) {
@@ -949,14 +996,17 @@ class _HomePageState extends State<HomePage> {
       final locale = AppSettings.instance.locale;
       final language = locale?.languageCode;
       if (language == null || language.isEmpty) return [];
-      final countryCode = AppSettings.instance.countryCode.isNotEmpty
-          ? AppSettings.instance.countryCode
-          : null;
+      final appCountry = AppSettings.instance.countryCode;
       final city = AppSettings.instance.prayerCitySlug?.isNotEmpty == true
           ? AppSettings.instance.prayerCitySlug
           : null;
 
-      final serverArticles = await ServerApiService.getNews(
+      // Two-tier fetch: first try language+country together (e.g. Spanish
+      // sources linked to Egypt). If empty and language differs from country,
+      // fall back to language alone so foreign-language content is available.
+      final countryCode = appCountry.isNotEmpty ? appCountry : null;
+
+      var serverArticles = await ServerApiService.getNews(
         limit: limit,
         page: page,
         language: language,
@@ -965,17 +1015,33 @@ class _HomePageState extends State<HomePage> {
       ).timeout(const Duration(seconds: 20));
       debugPrint('[HOME] Server returned ${serverArticles.length} articles (cc=$countryCode city=$city)');
 
-      if (serverArticles.isEmpty && (countryCode != null || city != null)) {
-        final fallback = await ServerApiService.getNews(
+      if (serverArticles.isEmpty && appCountry.isNotEmpty) {
+        serverArticles = await ServerApiService.getNews(
           limit: limit,
           page: page,
           language: language,
         ).timeout(const Duration(seconds: 20));
-        debugPrint('[HOME] Fallback server returned ${fallback.length} articles (no filters)');
-        return fallback;
+        debugPrint('[HOME] Fallback server returned ${serverArticles.length} articles (language only, no country filter)');
       }
-      // Supplement with local DB articles if server returned few
-      if (serverArticles.length < 20 && page == 1) {
+      if (serverArticles.isEmpty && countryCode != null && (language == null || language.isEmpty)) {
+        serverArticles = await ServerApiService.getNews(
+          limit: limit,
+          page: page,
+          countryCode: countryCode,
+        ).timeout(const Duration(seconds: 20));
+        debugPrint('[HOME] Fallback server returned ${serverArticles.length} articles (country only, no language filter)');
+      }
+      // Supplement with local DB articles if server returned few, OR if
+      // server fell back to country-only (different language than requested)
+      // so articles in the user's selected language are not missing.
+      final reqLang = language;
+      final serverFromCountryFallbackLa =
+          serverArticles.isNotEmpty &&
+          reqLang.isNotEmpty &&
+          serverArticles.every(
+            (a) => a.language.trim().toLowerCase() != reqLang.trim().toLowerCase(),
+          );
+      if ((serverArticles.length < 20 && page == 1) || serverFromCountryFallbackLa) {
         try {
           final language = AppSettings.instance.locale?.languageCode ?? 'ar';
           final cached = await NewsDatabase.instance.getAllArticles(
@@ -1938,57 +2004,60 @@ class _HomePageState extends State<HomePage> {
                           .length);
           final isSelected = _selectedCategory == catKey;
 
-          return FilterChip(
-            label: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (catKey == 'blended') ...[
-                  const Icon(
-                    Icons.auto_awesome_rounded,
-                    size: 12,
-                    color: Colors.amber,
-                  ),
-                  const SizedBox(width: 4),
-                ],
-                Text(
-                  catName,
-                  overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.outfit(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: isSelected
-                        ? Theme.of(context).colorScheme.onPrimary
-                        : Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 1.5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: isSelected
-                        ? Colors.white.withValues(alpha: 0.25)
-                        : Theme.of(context).colorScheme.surfaceContainerHighest
-                              .withValues(alpha: 0.7),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Text(
-                    '$count',
+          return ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.32),
+            child: FilterChip(
+              label: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (catKey == 'blended') ...[
+                    const Icon(
+                      Icons.auto_awesome_rounded,
+                      size: 12,
+                      color: Colors.amber,
+                    ),
+                    const SizedBox(width: 4),
+                  ],
+                  Text(
+                    catName,
+                    overflow: TextOverflow.ellipsis,
+                    softWrap: false,
                     style: GoogleFonts.outfit(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
                       color: isSelected
                           ? Theme.of(context).colorScheme.onPrimary
                           : Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                   ),
-                ),
-              ],
-            ),
-            selected: isSelected,
-            onSelected: (bool selected) {
+                  const SizedBox(width: 6),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 1.5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: isSelected
+                          ? Colors.white.withValues(alpha: 0.25)
+                          : Theme.of(context).colorScheme.surfaceContainerHighest
+                                .withValues(alpha: 0.7),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      '$count',
+                      style: GoogleFonts.outfit(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        color: isSelected
+                            ? Theme.of(context).colorScheme.onPrimary
+                            : Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              selected: isSelected,
+              onSelected: (bool selected) {
               if (!selected || !mounted) return;
               setState(() {
                 _selectedCategory = catKey;
@@ -2004,11 +2073,12 @@ class _HomePageState extends State<HomePage> {
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(20),
             ),
-          );
-        },
-      ),
-    );
-  }
+          )
+        );
+      },
+    ),
+  );
+}
 
   Widget _buildTrendingSearches(BuildContext context) {
     final l10n = AppLocalizations.of(context);

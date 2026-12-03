@@ -61,11 +61,30 @@ class NewsCrawlerService {
 
     if (preferServer) {
       try {
-        final apiSources =
+        var apiSources =
             await ServerApiService.getSourcesByCountryAndLanguage(
               countryCode: countryCode,
               language: language,
             );
+        if (apiSources.isEmpty &&
+            language != null &&
+            language.trim().isNotEmpty &&
+            countryCode != null &&
+            countryCode.trim().isNotEmpty) {
+          apiSources = await ServerApiService.getSourcesByCountryAndLanguage(
+            language: language,
+          );
+        }
+        if (apiSources.isEmpty &&
+            countryCode != null &&
+            countryCode.trim().isNotEmpty) {
+          apiSources = await ServerApiService.getSourcesByCountryAndLanguage(
+            countryCode: countryCode,
+          );
+        }
+        if (apiSources.isEmpty) {
+          apiSources = await ServerApiService.getSources();
+        }
         if (apiSources.isNotEmpty) {
           sources.addAll(
             apiSources
@@ -87,9 +106,20 @@ class NewsCrawlerService {
       }
     }
 
+    if (sources.isEmpty) {
+      try {
+        sources.addAll(
+          await NewsDatabase.instance.getAllSources(syncApi: false),
+        );
+      } catch (_) {}
+    }
+
     _deduplicateSources(sources);
-    sources.sort((a, b) => a.rank.compareTo(b.rank));
-    return sources;
+    return NewsSource.selectForPreferences(
+      sources,
+      language: language,
+      countryCode: countryCode,
+    );
   }
 
   Future<List<String>> extractCandidateArticleUrls(NewsSource source) async {

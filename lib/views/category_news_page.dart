@@ -64,14 +64,17 @@ class _CategoryNewsPageState extends State<CategoryNewsPage> {
     });
 
     try {
-      final cc = AppSettings.instance.countryCode.isNotEmpty
-          ? AppSettings.instance.countryCode
-          : null;
+      final appLanguage = AppSettings.instance.locale?.languageCode ?? '';
+      final appCountry = AppSettings.instance.countryCode;
       final city = AppSettings.instance.prayerCitySlug?.isNotEmpty == true
           ? AppSettings.instance.prayerCitySlug
           : null;
 
-      final fetched = await ServerApiService.getNews(
+      // Two-tier fetch: first try language+country together. If empty and
+      // language differs from country, fall back to language alone.
+      final cc = appCountry.isNotEmpty ? appCountry : null;
+
+      var fetched = await ServerApiService.getNews(
         limit: 20,
         page: 1,
         category: categoryId,
@@ -80,14 +83,18 @@ class _CategoryNewsPageState extends State<CategoryNewsPage> {
         city: city,
       );
 
-      final articles = fetched.isEmpty && (cc != null || city != null)
-          ? await ServerApiService.getNews(
-              limit: 20,
-              page: 1,
-              category: categoryId,
-              language: AppSettings.instance.locale?.languageCode,
-            )
-          : fetched;
+      if (fetched.isEmpty &&
+          appCountry.isNotEmpty &&
+          appLanguage != appCountry) {
+        fetched = await ServerApiService.getNews(
+          limit: 20,
+          page: 1,
+          category: categoryId,
+          language: AppSettings.instance.locale?.languageCode,
+        );
+      }
+
+      final articles = fetched;
 
       if (mounted) {
         setState(() {
@@ -110,14 +117,17 @@ class _CategoryNewsPageState extends State<CategoryNewsPage> {
 
     try {
       final nextPage = _currentPage + 1;
-      final cc = AppSettings.instance.countryCode.isNotEmpty
-          ? AppSettings.instance.countryCode
-          : null;
+      final appLanguage = AppSettings.instance.locale?.languageCode ?? '';
+      final appCountry = AppSettings.instance.countryCode;
       final city = AppSettings.instance.prayerCitySlug?.isNotEmpty == true
           ? AppSettings.instance.prayerCitySlug
           : null;
 
-      final fetched = await ServerApiService.getNews(
+      // Two-tier fetch: first try language+country together. If empty and
+      // language differs from country, fall back to language alone.
+      final cc = appCountry.isNotEmpty ? appCountry : null;
+
+      var articles = await ServerApiService.getNews(
         limit: 20,
         page: nextPage,
         category: categoryId,
@@ -126,14 +136,16 @@ class _CategoryNewsPageState extends State<CategoryNewsPage> {
         city: city,
       );
 
-      final articles = fetched.isEmpty && (cc != null || city != null)
-          ? await ServerApiService.getNews(
-              limit: 20,
-              page: nextPage,
-              category: categoryId,
-              language: AppSettings.instance.locale?.languageCode,
-            )
-          : fetched;
+      if (articles.isEmpty &&
+          appCountry.isNotEmpty &&
+          appLanguage != appCountry) {
+        articles = await ServerApiService.getNews(
+          limit: 20,
+          page: nextPage,
+          category: categoryId,
+          language: AppSettings.instance.locale?.languageCode,
+        );
+      }
 
       if (mounted) {
         setState(() {

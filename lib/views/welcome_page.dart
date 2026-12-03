@@ -37,6 +37,9 @@ class _WelcomePageState extends State<WelcomePage> {
     'pakistan': 'ar',
     'malaysia': 'ar',
     'iran': 'ar',
+    'spain': 'es',
+    'united-states': 'en',
+    'united-kingdom': 'en',
   };
 
   List<String> get _countrySlugs => CityRegistry.instance.countrySlugs..sort();
@@ -65,10 +68,16 @@ class _WelcomePageState extends State<WelcomePage> {
         c.countryName.toLowerCase().contains(query)).toList();
   }
 
-  bool get _canProceed =>
-      _selectedLanguage != null &&
-      _selectedCountrySlug != null &&
-      _selectedCity != null;
+  bool get _canProceed {
+    switch (_step) {
+      case _WelcomeStep.language:
+        return _selectedLanguage != null;
+      case _WelcomeStep.location:
+        return _selectedLanguage != null &&
+            _selectedCountrySlug != null &&
+            _selectedCity != null;
+    }
+  }
 
   Future<void> _next() async {
     if (_step == _WelcomeStep.location) {
@@ -94,8 +103,12 @@ class _WelcomePageState extends State<WelcomePage> {
       final countryEntry = CityRegistry.instance
           .all
           .firstWhere((c) => c.countrySlug == _selectedCountrySlug);
-      final locale = _countryLocale[_selectedCountrySlug] ?? 'ar';
-      await AppSettings.instance.setLocale(Locale(locale));
+      // Keep the language the user explicitly selected in step 1; only set
+      // the locale from the country map if no language was chosen yet.
+      if (_selectedLanguage == null) {
+        final locale = _countryLocale[_selectedCountrySlug] ?? 'ar';
+        await AppSettings.instance.setLocale(Locale(locale));
+      }
       await AppSettings.instance.setCountryCode(countryEntry.countryIso);
       await AppSettings.instance.setPrayerLocation(
           _selectedCountrySlug!, _selectedCity!.slug);
@@ -381,6 +394,7 @@ class _WelcomePageState extends State<WelcomePage> {
                 {'code': 'ar', 'key': 'languageArabic'},
                 {'code': 'en', 'key': 'languageEnglish'},
                 {'code': 'fr', 'key': 'languageFrench'},
+                {'code': 'es', 'key': 'languageSpanish'},
                 {'code': 'tr', 'key': 'languageTurkish'},
               ])
                 _buildLanguageChip(l10n, entry['code']!, entry['key']!, theme),

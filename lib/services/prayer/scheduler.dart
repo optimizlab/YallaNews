@@ -234,6 +234,7 @@ class AthanScheduler {
           ? const RawResourceAndroidNotificationSound('adhan')
           : null,
       fullScreenIntent: config.adhanSound,
+      visibility: NotificationVisibility.public,
       autoCancel: false,
       actions: <AndroidNotificationAction>[stopAction],
     );

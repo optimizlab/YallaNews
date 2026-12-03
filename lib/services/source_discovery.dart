@@ -24,104 +24,12 @@ class DiscoveredUrl {
 }
 
 /// Discovers article URLs from a publisher using priority-ordered methods:
-/// RSS/Atom → sitemap → chronological category page → homepage → WebView.
+/// generic feed/sitemap endpoints → homepage HTML → WebView (caller).
+/// All source URLs come from the server; no per-publisher config is hardcoded.
 class SourceDiscovery {
-  /// Official RSS/Atom feed URLs per publisher (discovered from publisher sites).
-  /// These are the canonical, permitted feeds.
-  static const Map<String, List<String>> _knownFeeds = {
-    'hespress.com': [
-      'https://www.hespress.com/feed',
-      'https://www.hespress.com/rss.xml',
-      'https://www.hespress.com/feed/',
-      'https://hespress.com/feed',
-    ],
-    'almasryalyoum.com': [
-      'https://www.almasryalyoum.com/rss.xml',
-    ],
-    'mosaiquefm.net': [
-      'https://www.mosaiquefm.net/rss.xml',
-    ],
-    'lemonde.fr': [
-      'https://www.lemonde.fr/rss/une.xml',
-      'https://www.lemonde.fr/rss/une.xml?output=1',
-    ],
-    'reuters.com': [
-      'https://www.reuters.com/rss/topNews',
-      'https://www.reuters.com/rss/worldNews',
-    ],
-    'aljazeera.net': [
-      'https://www.aljazeera.net/xml/rss/all.xml',
-      'https://www.aljazeera.net/xml/rss/all.xml?output=1',
-    ],
-    'aawsat.com': [
-      'https://www.aawsat.com/rss',
-    ],
-    'alaraby.co.uk': [
-      'https://www.alaraby.co.uk/rss',
-    ],
-  };
-
-  /// News sitemap URLs per publisher.
-  static const Map<String, List<String>> _knownSitemaps = {
-    'hespress.com': [
-      'https://www.hespress.com/sitemap.xml',
-      'https://www.hespress.com/news-sitemap.xml',
-      'https://www.hespress.com/sitemap_index.xml',
-    ],
-    'almasryalyoum.com': [
-      'https://www.almasryalyoum.com/sitemap.xml',
-    ],
-    'mosaiquefm.net': [
-      'https://www.mosaiquefm.net/sitemap.xml',
-    ],
-    'lemonde.fr': [
-      'https://www.lemonde.fr/sitemap.xml',
-    ],
-    'reuters.com': [
-      'https://www.reuters.com/sitemap.xml',
-    ],
-    'aljazeera.net': [
-      'https://www.aljazeera.net/sitemap.xml',
-    ],
-    'aawsat.com': [
-      'https://www.aawsat.com/sitemap.xml',
-    ],
-    'alaraby.co.uk': [
-      'https://www.alaraby.co.uk/sitemap.xml',
-    ],
-  };
-
-  /// Chronological latest-news / category pages per publisher (fallback before homepage).
-  static const Map<String, List<String>> _knownChronological = {
-    'hespress.com': [
-      'https://www.hespress.com/dernieres-heures',
-      'https://www.hespress.com/actualites',
-      'https://www.hespress.com/societe',
-      'https://www.hespress.com/politique',
-    ],
-    'almasryalyoum.com': [
-      'https://www.almasryalyoum.com/latest',
-    ],
-    'mosaiquefm.net': [
-      'https://www.mosaiquefm.net/actualites',
-    ],
-    'lemonde.fr': [
-      'https://www.lemonde.fr/en-direct/',
-    ],
-    'reuters.com': [
-      'https://www.reuters.com/world/',
-      'https://www.reuters.com/business/',
-    ],
-    'aljazeera.net': [
-      'https://www.aljazeera.net/latest',
-    ],
-    'aawsat.com': [
-      'https://www.aawsat.com/latest',
-    ],
-    'alaraby.co.uk': [
-      'https://www.alaraby.co.uk/latest',
-    ],
-  };
+  // Source URLs and their discovery endpoints are provided by the server
+  // (ServerApiService.getSources). No per-publisher feed/sitemap/chronological
+  // URLs are hardcoded in the app.
 
   String _host(String url) {
     try {
@@ -134,9 +42,25 @@ class SourceDiscovery {
     }
   }
 
-  List<String> _feedsFor(String url) => _knownFeeds[_host(url)] ?? const [];
-  List<String> _sitemapsFor(String url) => _knownSitemaps[_host(url)] ?? const [];
-  List<String> _chronologicalFor(String url) => _knownChronological[_host(url)] ?? const [];
+  Uri _base(String url) => Uri.tryParse(url) ?? Uri.parse('about:blank');
+
+  /// Generic discovery endpoints derived from a source URL (no per-publisher config).
+  List<String> _discoveryEndpoints(String url) {
+    final base = _base(url);
+    final host = base.host;
+    if (host.isEmpty) return const <String>[];
+    final scheme = base.scheme;
+    return <String>[
+      '$url/feed/',
+      '$url/rss',
+      '$url/rss.xml',
+      '$url/feed.xml',
+      '$scheme://$host/feed/',
+      '$scheme://$host/rss.xml',
+      '$scheme://$host/sitemap.xml',
+      '$scheme://$host/news-sitemap.xml',
+    ];
+  }
 
   Future<String> _fetchText(String u) async {
     HttpClient? client;
@@ -370,24 +294,28 @@ class SourceDiscovery {
     int maxUrls = 20,
     DateTime? deadline,
   }) async {
-    final host = _host(sourceUrl);
     final stop = () => deadline != null && DateTime.now().isAfter(deadline!);
 
-    // 1. Official RSS/Atom feeds (try primary feed first so we don't burn the deadline)
-    final feeds = _feedsFor(sourceUrl);
-    if (feeds.isNotEmpty && !stop()) {
+    // 1. Generic feed/sitemap discovery endpoints derived from the source URL.
+    // All sources come from the server; no per-publisher config is hardcoded.
+    for (final endpoint in _discoveryEndpoints(sourceUrl)) {
+      if (stop()) break;
       try {
-        final xml = await _fetchText(feeds.first);
+        final xml = await _fetchText(endpoint);
         if (xml.isNotEmpty) {
           final found = _fromFeed(xml, sourceUrl);
           if (found.isNotEmpty) {
             return found.take(maxUrls).toList();
           }
+          final smFound = _fromSitemap(xml, sourceUrl);
+          if (smFound.isNotEmpty) {
+            return smFound.take(maxUrls).toList();
+          }
         }
       } catch (_) {}
     }
 
-    // 2. Homepage HTML (fast & reliable when RSS is unavailable or blocked)
+    // 2. Homepage HTML (fast & reliable when feeds/sitemaps are unavailable or blocked)
     if (!stop()) {
       try {
         final html = await _fetchText(sourceUrl);
@@ -400,35 +328,7 @@ class SourceDiscovery {
       } catch (_) {}
     }
 
-    // 2. News sitemap
-    for (final smUrl in _sitemapsFor(sourceUrl)) {
-      if (stop()) break;
-      try {
-        final xml = await _fetchText(smUrl);
-        if (xml.isNotEmpty) {
-          final found = _fromSitemap(xml, sourceUrl);
-          if (found.isNotEmpty) {
-            return found.take(maxUrls).toList();
-          }
-        }
-      } catch (_) {}
-    }
-
-    // 3. Chronological / category pages
-    for (final pageUrl in _chronologicalFor(sourceUrl)) {
-      if (stop()) break;
-      try {
-        final html = await _fetchText(pageUrl);
-        if (html.isNotEmpty) {
-          final found = _fromHtml(html, pageUrl);
-          if (found.isNotEmpty) {
-            return found.take(maxUrls).toList();
-          }
-        }
-      } catch (_) {}
-    }
-
-    // 4. WebView fallback is handled by the caller (requires BuildContext).
+    // 3. WebView fallback is handled by the caller (requires BuildContext).
     return <DiscoveredUrl>[];
   }
 }

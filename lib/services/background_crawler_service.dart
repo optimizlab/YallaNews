@@ -38,6 +38,7 @@ import 'image_validator_service.dart';
 String _normalizeCrawlerLanguage(String language) {
   final normalized = language.trim().toLowerCase().replaceAll('_', '-');
   if (normalized.startsWith('ar') || normalized == 'arabic') return 'ar';
+  if (normalized.startsWith('es') || normalized == 'spanish') return 'es';
   if (normalized.startsWith('fr') || normalized == 'french') return 'fr';
   if (normalized.startsWith('tr') || normalized == 'turkish') return 'tr';
   if (normalized.startsWith('en') || normalized == 'english') return 'en';
@@ -1060,17 +1061,11 @@ class BackgroundCrawlerService {
       _registerSourceSchedules(db, appLanguage, appCountry);
 
       final allLocalSources = await db.getAllSources(syncApi: true);
-      final matchedSources = allLocalSources.where((s) {
-        final languageMatch =
-            s.language.trim().isEmpty ||
-            _resolveCrawlerLanguage(s.language, appLanguage) == appLanguage;
-        final countryMatch =
-            appCountry.isEmpty ||
-            s.countryCode.isEmpty ||
-            s.countryCode == appCountry;
-        return languageMatch && countryMatch;
-      }).toList();
-      final sourcesToUse = matchedSources;
+      final sourcesToUse = NewsSource.selectForPreferences(
+        allLocalSources,
+        language: appLanguage,
+        countryCode: appCountry,
+      );
       final selected = throttle < sourcesToUse.length
           ? sourcesToUse.take(throttle).toList()
           : List<NewsSource>.from(sourcesToUse);
@@ -1191,14 +1186,20 @@ class BackgroundCrawlerService {
           onProgress?.call();
           try {
             await ServerApiService.updateSourceCrawlTime(source.url);
-          } catch (_) {}
+          } catch (e) {
+            engineService.addLog(
+              '[SILENT CRAWLER] X update crawl time failed for ${source.name}: $e',
+            );
+          }
           try {
             await db.updateSourceLastCrawled(source.url);
           } catch (_) {}
-          if (quality != null && quality > 0) {
-            try {
-              await ServerApiService.updateSourceScore(source.url, quality);
-            } catch (_) {}
+          try {
+            await ServerApiService.updateSourceScore(source.url, quality ?? 0.0);
+          } catch (e) {
+            engineService.addLog(
+              '[SILENT CRAWLER] X update score failed for ${source.name}: $e',
+            );
           }
           _sourceScheduler.markSuccess(source.url);
           engineService.addLog('[SILENT CRAWLER] √ ${source.name} done.');
@@ -1753,6 +1754,21 @@ class BackgroundCrawlerService {
     engineService.addLog(
       '[CRAWL PASS 3] Complete. Success: $successCount, Failures: $failureCount, Quality: ${quality.toStringAsFixed(2)}, Queue remaining: ${_candidateQueue.length}.',
     );
+
+    // Always record the crawl time on the server and local DB so the scheduler
+    // can gate re-crawls (>=20 min). Posting here (inside article extraction)
+    // guarantees the timestamp is updated even if the caller path changes.
+    try {
+      await ServerApiService.updateSourceCrawlTime(source.url);
+    } catch (e) {
+      engineService.addLog(
+        '[SILENT CRAWLER] X update crawl time failed for ${source.name}: $e',
+      );
+    }
+    try {
+      await db.updateSourceLastCrawled(source.url);
+    } catch (_) {}
+
     return quality;
   }
 
@@ -1881,19 +1897,11 @@ class BackgroundCrawlerService {
       final appLanguage = AppSettings.instance.locale?.languageCode ?? 'ar';
       final appCountry = AppSettings.instance.countryCode;
 
-      final List<NewsSource> matchedSources = allSources.where((s) {
-        final languageMatch =
-            s.language.trim().isEmpty ||
-            _resolveCrawlerLanguage(s.language, appLanguage) == appLanguage;
-        final countryMatch =
-            appCountry.isEmpty ||
-            s.countryCode.isEmpty ||
-            s.countryCode == appCountry;
-        return languageMatch && countryMatch;
-      }).toList();
-      final sourcesToUse = matchedSources;
-      final List<NewsSource> topSources = List.from(sourcesToUse)
-        ..sort((a, b) => b.rank.compareTo(a.rank));
+      final List<NewsSource> topSources = NewsSource.selectForPreferences(
+        allSources,
+        language: appLanguage,
+        countryCode: appCountry,
+      );
       final sourcesToCrawl = topSources.take(await _topSourcesCount).toList();
 
       sourcesToCrawl.shuffle(Random());
@@ -1947,7 +1955,11 @@ class BackgroundCrawlerService {
           onProgress?.call();
           try {
             await ServerApiService.updateSourceCrawlTime(source.url);
-          } catch (_) {}
+          } catch (e) {
+            engineService.addLog(
+              '[SILENT CRAWLER] X update crawl time failed for ${source.name}: $e',
+            );
+          }
           _sourceScheduler.markSuccess(source.url);
         } catch (e) {
           _sourceScheduler.markError(source.url);
@@ -2207,14 +2219,17 @@ class CrawlerScheduler {
         return;
       }
 
-      BackgroundCrawlerService.instance.startSilentCrawl(
+      await BackgroundCrawlerService.instance.startSilentCrawl(
         engineService: engineService,
         context: context,
         onProgress: onProgress,
         onComplete: onComplete,
-        requireWifi: true,
+        requireWifi: requireWifi,
       );
       _lastRun = DateTime.now();
+      try {
+        await db.updateSourceLastCrawled('__global__');
+      } catch (_) {}
     });
 
     // Run an initial crawl after a random delay on all devices.
@@ -2231,9 +2246,12 @@ class CrawlerScheduler {
             context: context,
             onProgress: onProgress,
             onComplete: onComplete,
-            requireWifi: true,
+            requireWifi: requireWifi,
           );
           _lastRun = DateTime.now();
+          try {
+            await NewsDatabase.instance.updateSourceLastCrawled('__global__');
+          } catch (_) {}
         }
       });
     }
