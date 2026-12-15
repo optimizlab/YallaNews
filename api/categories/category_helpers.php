@@ -26,17 +26,10 @@ function category_translation_expression(array $columns, string $language, strin
         'tr' => 'name_tr',
     ];
     $column = $columnByLanguage[$language] ?? 'name';
-    $expressions = [];
-    if (isset($columns[$column])) {
-        $expressions[] = "NULLIF($alias.$column, '')";
-    }
-    if (isset($columns['name_translation'])) {
-        $expressions[] = "JSON_UNQUOTE(JSON_EXTRACT($alias.name_translation, '$.$language'))";
-    }
-    if (!$expressions) {
+    if (!isset($columns[$column])) {
         return "''";
     }
-    return 'COALESCE(' . implode(', ', $expressions) . ", '')";
+    return "NULLIF($alias.$column, '')";
 }
 
 function category_join_translation_select(array $columns, string $alias = 'c', string $prefix = 'category_')

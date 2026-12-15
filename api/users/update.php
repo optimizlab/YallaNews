@@ -23,7 +23,7 @@ if (json_last_error() !== JSON_ERROR_NONE) {
 try {
     $db = Database::getInstance();
 
-    $allowedFields = ['display_name', 'photo_url', 'phone_number'];
+    $allowedFields = ['display_name', 'photo_url', 'phone_number', 'preferred_language'];
     $updates = [];
     $params = [];
 

@@ -43,10 +43,32 @@
               />
             <meta-data android:name="io.flutter.embedding.android.EnableImpeller" android:value="true" />
             <intent-filter>
-                <action android:name="android.intent.action.MAIN"/>
-                <category android:name="android.intent.category.LAUNCHER"/>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Arabic launcher alias: label 'يلا نيوز'. Enabled by default
+             because the app's default language is Arabic. -->
+        <activity-alias
+            android:name=".MainActivityArabicAlias"
+            android:targetActivity=".MainActivity"
+            android:label="@string/app_name_arabic"
+            android:icon="@mipmap/ic_launcher"
+            android:roundIcon="@mipmap/ic_launcher_round"
+            android:enabled="true"
+            android:exported="true" />
+
+        <!-- Latin launcher alias: label 'YallaNews'. Disabled by default;
+             enabled at runtime when a Latin-based language is selected. -->
+        <activity-alias
+            android:name=".MainActivityLatinAlias"
+            android:targetActivity=".MainActivity"
+            android:label="@string/app_name_latin"
+            android:icon="@mipmap/ic_launcher"
+            android:roundIcon="@mipmap/ic_launcher_round"
+            android:enabled="false"
+            android:exported="true" />
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />

@@ -11,6 +11,8 @@ import '../services/prayer/scheduler.dart';
 import './prayer_times/adhan_settings_widget.dart';
 import './prayer_times/prayer_settings_widget.dart';
 import './prayer_times/location_selector_widget.dart';
+import '../services/auth_service.dart';
+import '../services/localized_app_identity_service.dart';
 
 class SettingsPage extends StatefulWidget {
   /// When shown from the root navigation tabs, the parent [Scaffold] already
@@ -296,6 +298,16 @@ class _SettingsPageState extends State<SettingsPage> {
       onTap: () async {
         setState(() => _selectedLanguage = languageCode);
         await AppSettings.instance.setLocale(Locale(languageCode));
+        // Synchronize the launcher identity immediately so the home screen
+        // reflects the new application name without requiring a restart.
+        await LocalizedAppIdentityService.instance.reapply();
+        // Persist the language preference on the server so onboarding emails
+        // and future communications use the selected language.
+        try {
+          await AuthService.instance.updateUserLanguage(languageCode);
+        } catch (_) {
+          // Silently ignore — local preference is already saved.
+        }
       },
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),

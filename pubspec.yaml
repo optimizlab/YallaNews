@@ -1,8 +1,8 @@
 name: yallanews
-description: "Yalla News - Smart real-time Arabic and world news reader with curated summaries, offline reading, text-to-speech, dark mode, and trusted sources."
+description: "Yalla News - Smart real-time multi language world news reader with curated summaries, offline reading, text-to-speech, dark mode, and trusted sources."
 publish_to: 'none'
 
-version: 26.11.24+711261141
+version: 26.12.15+711261142
 
 environment:
   sdk: ^3.12.0

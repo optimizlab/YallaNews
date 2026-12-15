@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter/foundation.dart';
+import 'utils/logger.dart';
 import 'arabic_news_processor.dart';
 
 /// Background service that runs the Arabic news processor
@@ -21,23 +22,19 @@ class ArabicNewsService {
     
     _isServiceRunning = true;
     
-    if (kDebugMode) {
-      print('[SERVICE] Arabic News Service starting...');
-    }
+    Logger.d('Arabic News Service starting...', name: 'SERVICE');
     
     try {
       // Start the processor
       await _processor.start();
       
-      if (kDebugMode) {
-        print('[SERVICE] Arabic News Service started successfully');
-        print('[SERVICE] Listening for log messages...');
-        
-        // Listen to logs for demonstration
-        _processor.logStream.listen((log) {
-          print('[LOG] $log');
-        });
-      }
+      Logger.d('Arabic News Service started successfully', name: 'SERVICE');
+      Logger.d('Listening for log messages...', name: 'SERVICE');
+
+      // Listen to logs for demonstration
+      _processor.logStream.listen((log) {
+        Logger.d('$log', name: 'LOG');
+      });
       
       // Keep the service running (for daemon/background operation)
       if (_isDesktopPlatform && !kIsWeb) {
@@ -45,9 +42,7 @@ class ArabicNewsService {
       }
     } catch (e) {
       _isServiceRunning = false;
-      if (kDebugMode) {
-        print('[SERVICE ERROR] Failed to start Arabic News Service: $e');
-      }
+      Logger.e('Failed to start Arabic News Service: $e', name: 'SERVICE');
       rethrow;
     }
   }
@@ -57,15 +52,11 @@ class ArabicNewsService {
     if (!_isServiceRunning) return;
     _isServiceRunning = false;
     
-    if (kDebugMode) {
-      print('[SERVICE] Stopping Arabic News Service...');
-    }
-    
+    Logger.d('Stopping Arabic News Service...', name: 'SERVICE');
+
     await _processor.stop();
-    
-    if (kDebugMode) {
-      print('[SERVICE] Arabic News Service stopped');
-    }
+
+    Logger.d('Arabic News Service stopped', name: 'SERVICE');
   }
   
   /// Keep the service alive (for desktop applications)
@@ -98,7 +89,7 @@ class ArabicNewsService {
     // In a real implementation, you might want to process specific sources
     // For now, we'll just report status
     final status = getStatus();
-    print('[SERVICE] Manual trigger - Current status: $status');
+    Logger.d('Manual trigger - Current status: $status', name: 'SERVICE');
   }
 }
 

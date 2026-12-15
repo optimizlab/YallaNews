@@ -954,6 +954,40 @@ class BackgroundCrawlerService {
     await _activeCrawl;
   }
 
+  /// Pause the crawler. Supports nested pause/resume via a counter so multiple
+  /// callers (e.g. onboarding + login page) can each pause and the crawler only
+  /// resumes once every pause is matched by a resume. Intended for use around
+  /// auth (connect / sign up) so crawling never competes with the user's
+  /// connection flow.
+  int _pauseCount = 0;
+  Completer<void>? _pauseCompleter;
+
+  bool get isPaused => _pauseCount > 0;
+
+  Future<void> pause() {
+    _pauseCount++;
+    if (_pauseCount == 1) {
+      _pauseCompleter = Completer<void>();
+    }
+    return Future<void>.value();
+  }
+
+  Future<void> resume() {
+    if (_pauseCount > 0) _pauseCount--;
+    if (_pauseCount == 0) {
+      _pauseCompleter?.complete();
+      _pauseCompleter = null;
+    }
+    return Future<void>.value();
+  }
+
+  Future<void> _waitIfPaused() async {
+    if (_pauseCount == 0) return;
+    final c = _pauseCompleter;
+    if (c == null) return;
+    await c.future;
+  }
+
   Future<int> get _topSourcesCount async =>
       await AppSettings.instance.getTopSourcesCount();
 
@@ -1140,6 +1174,7 @@ class BackgroundCrawlerService {
 
       for (int i = 0; i < limitedSources.length; i++) {
         if (!_isRunning) break;
+        await _waitIfPaused();
 
         final source = limitedSources[i];
         debugPrint('[SILENT CRAWLER] [${i + 1}/${limitedSources.length}] Active Source: ${source.name} | Active URI: ${source.url}');
@@ -1558,6 +1593,7 @@ class BackgroundCrawlerService {
 
     while (true) {
       if (!_isRunning) break;
+      await _waitIfPaused();
       if (deadline != null && DateTime.now().isAfter(deadline)) {
         engineService.addLog(
           '[SILENT CRAWLER] deadline reached for ${source.url}, stopping.',

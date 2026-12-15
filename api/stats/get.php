@@ -161,11 +161,49 @@ try {
         $likesCount = intval($likesStmt->fetch()['total_likes'] ?? 0);
     } catch (Exception $e) {}
 
-    $savesCount = 0;
-    try {
-        $savesStmt = $db->query("SELECT COUNT(*) as total_saves FROM yn_user_saved_articles");
-        $savesCount = intval($savesStmt->fetch()['total_saves'] ?? 0);
-    } catch (Exception $e) {}
+$savesCount = 0;
+try {
+    $savesStmt = $db->query("SELECT COUNT(*) as total_saves FROM yn_user_saved_articles");
+    $savesCount = intval($savesStmt->fetch()['total_saves'] ?? 0);
+} catch (Exception $e) {}
+
+// 6b. Email log stats
+$emailStats = [
+    'total_sent' => 0,
+    'total_failed' => 0,
+    'sent_today' => 0,
+    'failed_today' => 0,
+    'recent' => [],
+];
+try {
+    $emailTotal = $db->query("SELECT 
+        SUM(CASE WHEN status = 'sent' THEN 1 ELSE 0 END) as total_sent,
+        SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END) as total_failed,
+        SUM(CASE WHEN status = 'sent' AND DATE(sent_at) = CURDATE() THEN 1 ELSE 0 END) as sent_today,
+        SUM(CASE WHEN status = 'failed' AND DATE(sent_at) = CURDATE() THEN 1 ELSE 0 END) as failed_today
+        FROM yn_email_log")->fetch();
+    $emailStats['total_sent'] = intval($emailTotal['total_sent'] ?? 0);
+    $emailStats['total_failed'] = intval($emailTotal['total_failed'] ?? 0);
+    $emailStats['sent_today'] = intval($emailTotal['sent_today'] ?? 0);
+    $emailStats['failed_today'] = intval($emailTotal['failed_today'] ?? 0);
+} catch (Exception $e) {}
+
+try {
+    $emailRecent = $db->query("SELECT id, recipient_email, email_type, subject, status, error_message, language, sent_at 
+        FROM yn_email_log ORDER BY sent_at DESC LIMIT 8")->fetchAll();
+    $emailStats['recent'] = array_map(function ($r) {
+        return [
+            'id' => $r['id'],
+            'recipient_email' => $r['recipient_email'],
+            'email_type' => $r['email_type'],
+            'subject' => $r['subject'],
+            'status' => $r['status'],
+            'error_message' => $r['error_message'],
+            'language' => $r['language'],
+            'time' => $r['sent_at'],
+        ];
+    }, $emailRecent);
+} catch (Exception $e) {}
 
     // 7. News by category
     $catsBreakdown = [];
@@ -303,7 +341,8 @@ try {
             'engagement' => $engagement,
             'categoriesBreakdown' => $catsBreakdown,
             'recentActivities' => $activities,
-            'timestamp' => time()
+            'timestamp' => time(),
+            'emails' => $emailStats,
         ]
     ]);
 

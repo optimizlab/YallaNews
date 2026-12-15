@@ -133,6 +133,9 @@ class _EventDetailPageState extends State<EventDetailPage> {
       appBar: AppBar(
         title: Text(
           widget.eventLabel ?? l10n.translate('eventDetail'),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          softWrap: false,
           style: GoogleFonts.outfit(fontWeight: FontWeight.w700),
         ),
         backgroundColor: theme.colorScheme.surface,

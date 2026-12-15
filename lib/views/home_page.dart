@@ -275,7 +275,8 @@ class _HomePageState extends State<HomePage> {
     if (!mounted) return;
     final currentLocale = AppSettings.instance.locale;
     final currentCountry = AppSettings.instance.countryCode;
-    final langChanged = _lastLocale == null ||
+    final langChanged =
+        _lastLocale == null ||
         currentLocale?.languageCode != _lastLocale?.languageCode;
     final countryChanged = currentCountry != _lastCountryCode;
     if (langChanged || countryChanged) {
@@ -622,7 +623,9 @@ class _HomePageState extends State<HomePage> {
           countryCode: countryCode,
           city: city,
         ).timeout(const Duration(seconds: 20));
-        debugPrint('[HOME] Server returned ${serverArticles.length} articles (cc=$countryCode city=$city)');
+        debugPrint(
+          '[HOME] Server returned ${serverArticles.length} articles (cc=$countryCode city=$city)',
+        );
 
         // Fallback: if filtered request returns nothing, fall back to language
         // only, and vice versa to country only if language has no articles.
@@ -632,16 +635,21 @@ class _HomePageState extends State<HomePage> {
             page: 1,
             language: language,
           ).timeout(const Duration(seconds: 20));
-          debugPrint('[HOME] Fallback server returned ${serverArticles.length} articles (language only)');
+          debugPrint(
+            '[HOME] Fallback server returned ${serverArticles.length} articles (language only)',
+          );
         }
-        if (serverArticles.isEmpty && countryCode != null && (language == null || language.isEmpty)) {
+        if (serverArticles.isEmpty &&
+            countryCode != null &&
+            (language == null || language.isEmpty)) {
           serverArticles = await ServerApiService.getNews(
             limit: 50,
             page: 1,
             countryCode: countryCode,
           ).timeout(const Duration(seconds: 20));
           debugPrint(
-            '[HOME] Fallback server returned ${serverArticles.length} articles (country only, no language filter)');
+            '[HOME] Fallback server returned ${serverArticles.length} articles (country only, no language filter)',
+          );
           serverFromCountryFallback = true;
         }
       } catch (e) {
@@ -1013,7 +1021,9 @@ class _HomePageState extends State<HomePage> {
         countryCode: countryCode,
         city: city,
       ).timeout(const Duration(seconds: 20));
-      debugPrint('[HOME] Server returned ${serverArticles.length} articles (cc=$countryCode city=$city)');
+      debugPrint(
+        '[HOME] Server returned ${serverArticles.length} articles (cc=$countryCode city=$city)',
+      );
 
       if (serverArticles.isEmpty && appCountry.isNotEmpty) {
         serverArticles = await ServerApiService.getNews(
@@ -1021,15 +1031,21 @@ class _HomePageState extends State<HomePage> {
           page: page,
           language: language,
         ).timeout(const Duration(seconds: 20));
-        debugPrint('[HOME] Fallback server returned ${serverArticles.length} articles (language only, no country filter)');
+        debugPrint(
+          '[HOME] Fallback server returned ${serverArticles.length} articles (language only, no country filter)',
+        );
       }
-      if (serverArticles.isEmpty && countryCode != null && (language == null || language.isEmpty)) {
+      if (serverArticles.isEmpty &&
+          countryCode != null &&
+          (language == null || language.isEmpty)) {
         serverArticles = await ServerApiService.getNews(
           limit: limit,
           page: page,
           countryCode: countryCode,
         ).timeout(const Duration(seconds: 20));
-        debugPrint('[HOME] Fallback server returned ${serverArticles.length} articles (country only, no language filter)');
+        debugPrint(
+          '[HOME] Fallback server returned ${serverArticles.length} articles (country only, no language filter)',
+        );
       }
       // Supplement with local DB articles if server returned few, OR if
       // server fell back to country-only (different language than requested)
@@ -1039,9 +1055,11 @@ class _HomePageState extends State<HomePage> {
           serverArticles.isNotEmpty &&
           reqLang.isNotEmpty &&
           serverArticles.every(
-            (a) => a.language.trim().toLowerCase() != reqLang.trim().toLowerCase(),
+            (a) =>
+                a.language.trim().toLowerCase() != reqLang.trim().toLowerCase(),
           );
-      if ((serverArticles.length < 20 && page == 1) || serverFromCountryFallbackLa) {
+      if ((serverArticles.length < 20 && page == 1) ||
+          serverFromCountryFallbackLa) {
         try {
           final language = AppSettings.instance.locale?.languageCode ?? 'ar';
           final cached = await NewsDatabase.instance.getAllArticles(
@@ -1049,9 +1067,13 @@ class _HomePageState extends State<HomePage> {
             language: language,
           );
           final knownUrls = serverArticles.map((a) => a.url).toSet();
-          final extra = cached.where((a) => !knownUrls.contains(a.url)).toList();
+          final extra = cached
+              .where((a) => !knownUrls.contains(a.url))
+              .toList();
           final combined = [...serverArticles, ...extra];
-          debugPrint('[HOME] Supplemented with ${extra.length} local DB articles → total ${combined.length}');
+          debugPrint(
+            '[HOME] Supplemented with ${extra.length} local DB articles → total ${combined.length}',
+          );
           return combined.take(limit).toList();
         } catch (_) {}
       }
@@ -2004,8 +2026,10 @@ class _HomePageState extends State<HomePage> {
                           .length);
           final isSelected = _selectedCategory == catKey;
 
+          final maxChipWidth = MediaQuery.of(context).size.width * 0.32;
+
           return ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.32),
+            constraints: BoxConstraints(maxWidth: maxChipWidth),
             child: FilterChip(
               label: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -2018,19 +2042,28 @@ class _HomePageState extends State<HomePage> {
                     ),
                     const SizedBox(width: 4),
                   ],
-                  Text(
-                    catName,
-                    overflow: TextOverflow.ellipsis,
-                    softWrap: false,
-                    style: GoogleFonts.outfit(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: isSelected
-                          ? Theme.of(context).colorScheme.onPrimary
-                          : Theme.of(context).colorScheme.onSurfaceVariant,
+
+                  // Natural text width, limited only when necessary.
+                  Flexible(
+                    fit: FlexFit.loose,
+                    child: Text(
+                      catName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      softWrap: false,
+                      style: GoogleFonts.outfit(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: isSelected
+                            ? Theme.of(context).colorScheme.onPrimary
+                            : Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
                     ),
                   ),
+
                   const SizedBox(width: 6),
+
+                  // Count badge takes only the space it needs.
                   Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 6,
@@ -2039,7 +2072,9 @@ class _HomePageState extends State<HomePage> {
                     decoration: BoxDecoration(
                       color: isSelected
                           ? Colors.white.withValues(alpha: 0.25)
-                          : Theme.of(context).colorScheme.surfaceContainerHighest
+                          : Theme.of(context)
+                                .colorScheme
+                                .surfaceContainerHighest
                                 .withValues(alpha: 0.7),
                       borderRadius: BorderRadius.circular(10),
                     ),
@@ -2058,27 +2093,29 @@ class _HomePageState extends State<HomePage> {
               ),
               selected: isSelected,
               onSelected: (bool selected) {
-              if (!selected || !mounted) return;
-              setState(() {
-                _selectedCategory = catKey;
-                _articles = _getArticlesForSelectedCategory(_allArticles);
-              });
-              if (_scrollController.hasClients) {
-                _scrollController.jumpTo(0);
-              }
-            },
-            selectedColor: Theme.of(context).colorScheme.primary,
-            checkmarkColor: Theme.of(context).colorScheme.onPrimary,
-            side: BorderSide.none,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(20),
+                if (!selected || !mounted) return;
+
+                setState(() {
+                  _selectedCategory = catKey;
+                  _articles = _getArticlesForSelectedCategory(_allArticles);
+                });
+
+                if (_scrollController.hasClients) {
+                  _scrollController.jumpTo(0);
+                }
+              },
+              selectedColor: Theme.of(context).colorScheme.primary,
+              checkmarkColor: Theme.of(context).colorScheme.onPrimary,
+              side: BorderSide.none,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(20),
+              ),
             ),
-          )
-        );
-      },
-    ),
-  );
-}
+          );
+        },
+      ),
+    );
+  }
 
   Widget _buildTrendingSearches(BuildContext context) {
     final l10n = AppLocalizations.of(context);

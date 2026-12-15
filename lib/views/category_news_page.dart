@@ -203,6 +203,9 @@ class _CategoryNewsPageState extends State<CategoryNewsPage> {
           ),
           title: Text(
             categoryName,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            softWrap: false,
             style: GoogleFonts.outfit(
               fontSize: 18,
               fontWeight: FontWeight.w800,

@@ -33,9 +33,9 @@ try {
     [$page, $limit, $offset] = get_pagination_params();
 
     $sql = "SELECT s.id, s.name, s.url, s.category, s.country, s.language,
-                   s.status, s.score, s.last_crawled
+                   s.status, s.score, s.last_crawled" . ($categorySelect ? ', ' : '') . "
             $categorySelect
-            FROM yn_sources s";
+            FROM yn_sources s" . (!empty($categorySelect) ? " LEFT JOIN yn_categories c ON s.category = c.id" : "");
     $params = [];
     $where = [];
 

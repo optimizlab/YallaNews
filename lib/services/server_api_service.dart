@@ -441,6 +441,16 @@ class ServerApiService {
     return result;
   }
 
+  /// Update the authenticated user's preferred language on the server.
+  static Future<Map<String, dynamic>> updateUserLanguage(
+    String userId,
+    String languageCode,
+  ) async {
+    return await postJson('users/update.php?id=$userId', {
+      'preferredlanguage': languageCode,
+    });
+  }
+
   /// Log in as an anonymous/guest user without email/password.
   static Future<Map<String, dynamic>> loginAnonymously() async {
     final result = await postJson('auth/anonymous.php', {});

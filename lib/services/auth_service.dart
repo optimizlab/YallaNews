@@ -91,6 +91,15 @@ class AuthService extends ChangeNotifier {
     return result;
   }
 
+  /// Update the authenticated user's preferred language on the server.
+  Future<Map<String, dynamic>> updateUserLanguage(String languageCode) async {
+    final userId = _currentUser?.uid;
+    if (userId == null || userId.isEmpty) {
+      return {'success': false, 'error': 'No authenticated user'};
+    }
+    return await ServerApiService.updateUserLanguage(userId, languageCode);
+  }
+
   /// Log in as an anonymous/guest user locally. Never calls authentication
   /// APIs and never persists a token — guests must not be able to call
   /// auth endpoints (check_auth, likes, saves, comments, etc.).

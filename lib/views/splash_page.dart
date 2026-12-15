@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:yallanews/l10n/app_localizations.dart';
+import 'package:yallanews/services/localized_app_identity_service.dart';
 import 'package:yallanews/services/yalla_engine_service.dart';
 import 'package:yallanews/services/app_settings.dart';
 import 'package:yallanews/services/category_service.dart';
@@ -124,7 +125,7 @@ class _SplashPageState extends State<SplashPage> {
             const YallaNewsLogo(size: 40, color: Colors.white70),
             const SizedBox(height: 32),
             Text(
-              l10n.translate('appName'),
+              LocalizedAppIdentityService.instance.currentAppName,
               style: GoogleFonts.outfit(
                 fontSize: 36,
                 fontWeight: FontWeight.w800,

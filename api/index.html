@@ -751,6 +751,7 @@
     .badge-warning { background: rgba(245, 158, 11, 0.15); color: #fbbf24; }
     .badge-info { background: rgba(59, 130, 246, 0.15); color: #60a5fa; }
     .badge-muted { background: rgba(255, 255, 255, 0.1); color: var(--text-muted); }
+    .badge-danger { background: rgba(239, 68, 68, 0.15); color: #f87171; }
 
     .article-thumb {
       width: 50px;
@@ -1105,6 +1106,12 @@
           </a>
         </li>
         <li class="nav-item">
+          <a class="nav-link" data-tab="sources">
+            <i class="fa-solid fa-rss"></i>
+            <span>المصادر الإخبارية</span>
+          </a>
+        </li>
+        <li class="nav-item">
           <a class="nav-link" data-tab="categories">
             <i class="fa-solid fa-tags"></i>
             <span>التصنيفات</span>
@@ -1120,6 +1127,12 @@
           <a class="nav-link" data-tab="users">
             <i class="fa-solid fa-users"></i>
             <span>المستخدمين</span>
+          </a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link" data-tab="emails">
+            <i class="fa-solid fa-envelope"></i>
+            <span>البريد الإلكتروني</span>
           </a>
         </li>
         <li class="nav-item">
@@ -1256,7 +1269,6 @@
                 فتح: <span id="kpi-opens-today">0</span> | قراءة: <span id="kpi-reads-today">0</span>
               </div>
             </div>
-
             <div class="kpi-card">
               <div class="kpi-header">
                 <span class="kpi-label">حفظ وعمليات البحث (اليوم)</span>
@@ -1268,6 +1280,31 @@
                 بحث: <span id="kpi-searches">0</span>
               </div>
             </div>
+
+            <div class="kpi-card">
+              <div class="kpi-header">
+                <span class="kpi-label">رسائل مرسلة (اليوم)</span>
+                <div class="kpi-icon" style="background: rgba(16, 185, 129, 0.15); color: #10b981;"><i class="fa-solid fa-paper-plane"></i></div>
+              </div>
+              <div class="kpi-value" id="kpi-emails-sent">0</div>
+              <div class="kpi-sub">
+                <i class="fa-solid fa-envelope" style="color: #10b981;"></i>
+                تم تسليمها بنجاح
+              </div>
+            </div>
+
+            <div class="kpi-card">
+              <div class="kpi-header">
+                <span class="kpi-label">رسائل فاشلة (اليوم)</span>
+                <div class="kpi-icon" style="background: rgba(239, 68, 68, 0.15); color: #ef4444;"><i class="fa-solid fa-triangle-exclamation"></i></div>
+              </div>
+              <div class="kpi-value" id="kpi-emails-failed">0</div>
+              <div class="kpi-sub">
+                <i class="fa-solid fa-envelope" style="color: #ef4444;"></i>
+                لم تصل للمستلم
+              </div>
+            </div>
+
           </div>
 
           <!-- Live Real-Time Pulse Chart -->
@@ -1388,6 +1425,39 @@
                   <i class="fa-solid fa-spinner fa-spin"></i> جارٍ تحميل الأحداث الحية...
                 </li>
               </ul>
+            </div>
+          </div>
+
+          <!-- ─── EMAIL LOGS PANEL ─── -->
+          <div class="panel" style="margin-bottom: 24px;">
+            <div class="panel-header">
+              <div class="panel-title">
+                <i class="fa-solid fa-envelope" style="color: #3b82f6;"></i>
+                سجل البريد الإلكتروني (Email Logs)
+              </div>
+              <button class="btn btn-secondary btn-sm" onclick="loadDashboardStats()">
+                <i class="fa-solid fa-rotate"></i> تحديث
+              </button>
+            </div>
+            <div class="panel-body">
+              <div class="table-container">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>المستلم</th>
+                      <th>نوع الرسالة</th>
+                      <th>الموضوع</th>
+                      <th style="width: 100px; text-align: center;">الحالة</th>
+                      <th style="width: 100px; text-align: center;">اللغة</th>
+                      <th>التاريخ والوقت</th>
+                      <th style="width: 150px; text-align: center;">رسالة الخطأ</th>
+                    </tr>
+                  </thead>
+                  <tbody id="email-log-table-body">
+                    <tr><td colspan="7" style="text-align: center; padding: 30px;">جارٍ تحميل سجلات البريد...</td></tr>
+                  </tbody>
+                </table>
+              </div>
             </div>
           </div>
         </section>
@@ -1618,10 +1688,7 @@
                   </select>
                   <select id="news-language-filter" class="form-control" style="width: auto;" onchange="STATE.newsPage = 1; populateCategorySelects(); loadNews()">
                     <option value="">جميع اللغات</option>
-                    <option value="ar">العربية</option>
-                    <option value="en">English</option>
-                    <option value="fr">Français</option>
-                    <option value="tr">Türkçe</option>
+                  </select>
                   </select>
                   <select id="news-sort-filter" class="form-control" style="width: auto;" onchange="STATE.newsPage = 1; loadNews()">
                     <option value="published_at_desc">📅 الأحدث أولاً</option>
@@ -1667,6 +1734,75 @@
                 <button class="btn btn-secondary btn-sm" onclick="changeNewsPage(-1)" id="news-prev-btn">‹ السابقة</button>
                 <span id="news-page-info" style="margin: 0 10px; color: var(--text-muted); font-size: 13px; font-weight: 600;">صفحة 1 من 1</span>
                 <button class="btn btn-secondary btn-sm" onclick="changeNewsPage(1)" id="news-next-btn">التالي ›</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ─── TAB: NEWS SOURCES MANAGEMENT ─── -->
+        <section id="tab-sources" class="tab-section" style="display: none;">
+          <div class="panel">
+            <div class="panel-header">
+              <div class="panel-title">
+                <i class="fa-solid fa-rss" style="color: var(--secondary);"></i>
+                إدارة المصادر الإخبارية
+              </div>
+              <button class="btn btn-primary btn-sm" onclick="openAddSourceModal()">
+                <i class="fa-solid fa-plus"></i> إضافة مصدر جديد
+              </button>
+            </div>
+            <div class="panel-body">
+              <div class="filter-bar">
+                <div class="search-box">
+                  <i class="fa-solid fa-magnifying-glass"></i>
+                  <input type="text" id="source-search" class="form-control" placeholder="بحث باسم المصدر أو رابطه..." oninput="STATE.sourcesPage = 1; debounce(loadSources, 400)()">
+                </div>
+                <select id="source-status-filter" class="form-control" style="width: auto;" onchange="STATE.sourcesPage = 1; loadSources()">
+                  <option value="">الحالة: كلها</option>
+                  <option value="published">منشور</option>
+                  <option value="draft">مسودة</option>
+                  <option value="archived">مؤرشف</option>
+                </select>
+                <select id="source-language-filter" class="form-control" style="width: auto;" onchange="STATE.sourcesPage = 1; loadSources()">
+                  <option value="">اللغة: كلها</option>
+                </select>
+                </select>
+                <button class="btn btn-secondary btn-sm" onclick="loadSources()" title="تحديث القائمة">
+                  <i class="fa-solid fa-rotate"></i>
+                </button>
+              </div>
+
+              <div class="pagination-bar" id="sources-pagination-top" style="display: none;">
+                <button class="btn btn-secondary btn-sm" onclick="changeSourcesPage(-1)" id="sources-prev-btn-top">‹ السابقة</button>
+                <span id="sources-page-info-top" style="margin: 0 10px; color: var(--text-muted); font-size: 13px; font-weight: 600;">صفحة 1 من 1</span>
+                <button class="btn btn-secondary btn-sm" onclick="changeSourcesPage(1)" id="sources-next-btn-top">التالي ›</button>
+              </div>
+
+              <div class="table-container">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>المعرف (ID)</th>
+                      <th>اسم المصدر</th>
+                      <th>الرابط</th>
+                      <th>القسم</th>
+                      <th>الدولة</th>
+                      <th>اللغة</th>
+                      <th style="width: 90px; text-align: center;">النقاط</th>
+                      <th style="width: 130px; text-align: center;">آخر زحف</th>
+                      <th>الحالة</th>
+                      <th style="width: 120px; text-align: center;">إجراءات</th>
+                    </tr>
+                  </thead>
+                  <tbody id="sources-table-body">
+                    <tr><td colspan="10" style="text-align: center; padding: 30px;">جارٍ تحميل المصادر...</td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <div class="pagination-bar" id="sources-pagination" style="display: none;">
+                <button class="btn btn-secondary btn-sm" onclick="changeSourcesPage(-1)" id="sources-prev-btn">‹ السابقة</button>
+                <span id="sources-page-info" style="margin: 0 10px; color: var(--text-muted); font-size: 13px; font-weight: 600;">صفحة 1 من 1</span>
+                <button class="btn btn-secondary btn-sm" onclick="changeSourcesPage(1)" id="sources-next-btn">التالي ›</button>
               </div>
             </div>
           </div>
@@ -1922,10 +2058,7 @@
             <div class="form-group">
               <label class="form-label">لغة الخبر *</label>
               <select id="news-form-language" class="form-control" required onchange="populateCategorySelects()">
-                <option value="ar">العربية</option>
-                <option value="en">English</option>
-                <option value="fr">Français</option>
-                <option value="tr">Türkçe</option>
+                <option value="">اختر اللغة</option>
               </select>
             </div>
             <div class="form-group">
@@ -1957,6 +2090,94 @@
         <div class="modal-footer">
           <button type="button" class="btn btn-secondary" onclick="closeModal('news-modal')">إلغاء</button>
           <button type="submit" class="btn btn-primary" id="btn-save-news">حفظ الخبر</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ─── MODAL: ADD / EDIT NEWS SOURCE ─── -->
+  <div class="modal-backdrop" id="source-modal">
+    <div class="modal" style="max-width: 700px;">
+      <div class="modal-header">
+        <h3 class="modal-title" id="source-modal-title">إضافة مصدر إخباري جديد</h3>
+        <button class="modal-close" onclick="closeModal('source-modal')">&times;</button>
+      </div>
+      <form id="source-form" onsubmit="saveSource(event)">
+        <div class="modal-body">
+          <input type="hidden" id="source-edit-id">
+
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label">المعرف الفريد (ID / Slug) *</label>
+              <input type="text" id="source-form-id" class="form-control" required placeholder="e.g. al-ahram, bbc-arabic">
+            </div>
+            <div class="form-group">
+              <label class="form-label">اسم المصدر *</label>
+              <input type="text" id="source-form-name" class="form-control" required placeholder="مثال: الأهرام">
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">رابط المصدر *</label>
+            <input type="url" id="source-form-url" class="form-control" required placeholder="https://example.com">
+          </div>
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label">القسم *</label>
+              <select id="source-form-category" class="form-control" required></select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">الدولة</label>
+              <select id="source-form-country" class="form-control">
+                <option value="">عالمي / غير محدد</option>
+                <option value="EG">مصر (EG)</option>
+                <option value="SA">السعودية (SA)</option>
+                <option value="AE">الإمارات (AE)</option>
+                <option value="DZ">الجزائر (DZ)</option>
+                <option value="MA">المغرب (MA)</option>
+                <option value="IQ">العراق (IQ)</option>
+                <option value="SY">سوريا (SY)</option>
+                <option value="JO">الأردن (JO)</option>
+                <option value="LB">لبنان (LB)</option>
+                <option value="KW">الكويت (KW)</option>
+                <option value="QA">قطر (QA)</option>
+                <option value="OM">عمان (OM)</option>
+                <option value="BH">البحرين (BH)</option>
+                <option value="YE">اليمن (YE)</option>
+                <option value="TN">تونس (TN)</option>
+                <option value="LY">ليبيا (LY)</option>
+                <option value="SD">السودان (SD)</option>
+                <option value="PS">فلسطين (PS)</option>
+                <option value="TR">تركيا (TR)</option>
+                <option value="FR">فرنسا (FR)</option>
+                <option value="US">أمريكا (US)</option>
+                <option value="GB">بريطانيا (GB)</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label">اللغة *</label>
+              <select id="source-form-language" class="form-control" required>
+                <option value="">اختر اللغة</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">الحالة</label>
+              <select id="source-form-status" class="form-control">
+                <option value="published">منشور</option>
+                <option value="draft">مسودة</option>
+                <option value="archived">مؤرشف</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">النقاط (التقييم 0 - 1)</label>
+              <input type="number" id="source-form-score" class="form-control" min="0" max="1" step="0.01" value="0.00">
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="closeModal('source-modal')">إلغاء</button>
+          <button type="submit" class="btn btn-primary" id="btn-save-source">حفظ المصدر</button>
         </div>
       </form>
     </div>
@@ -2038,7 +2259,9 @@
       usersPage: 1,
       usersTotalPages: 1,
       reportsPage: 1,
-      reportsTotalPages: 1
+      reportsTotalPages: 1,
+      sourcesPage: 1,
+      sourcesTotalPages: 1
     };
 
     // Global helper: Never use Eastern Arabic numerals in dashboard statistics
@@ -2103,17 +2326,21 @@
         'dashboard': 'لوحة الإحصائيات الحية',
         'behavior': 'سلوك المستخدمين داخل التطبيق',
         'news': 'إدارة وتعديل الأخبار',
+        'sources': 'إدارة المصادر الإخبارية',
         'categories': 'أقسام وتصنيفات التطبيق',
         'comments': 'مراقبة وإدارة التعليقات',
         'users': 'مستخدمي المنظومة',
-        'reports': 'تقارير الإبلاغ على الأخبار'
+        'reports': 'تقارير الإبلاغ على الأخبار',
+        'emails': 'سجل البريد الإلكتروني'
       };
       document.getElementById('page-title').innerText = titles[tabId] || 'لوحة التحكم';
 
       // Load data
       if (tabId === 'dashboard') loadDashboardStats();
+      if (tabId === 'emails') loadDashboardStats();
       if (tabId === 'behavior') loadBehaviorStats();
       if (tabId === 'news') loadNews();
+      if (tabId === 'sources') loadSources();
       if (tabId === 'categories') loadCategoriesTable();
       if (tabId === 'comments') loadComments();
       if (tabId === 'users') loadUsers();
@@ -2146,12 +2373,14 @@
       document.getElementById('avatar-char').innerText = name.charAt(0).toUpperCase();
       
       loadCategories();
+      loadLanguages();
       loadDashboardStats();
 
       // Poll live stats every 8 seconds
       if (!STATE.statsInterval) {
         STATE.statsInterval = setInterval(() => {
           if (STATE.activeTab === 'dashboard') loadDashboardStats(true);
+          if (STATE.activeTab === 'emails') loadDashboardStats(true);
           if (STATE.activeTab === 'behavior') loadBehaviorStats(true);
         }, 8000);
       }
@@ -2277,6 +2506,49 @@
           }).join('');
         } else {
           actContainer.innerHTML = '<li style="text-align: center; color: var(--text-muted); padding: 20px;">لا توجد أحداث بعد</li>';
+        }
+
+        // ── Email Logs KPI + Table ──
+        const em = s.emails || {};
+        if (document.getElementById('kpi-emails-sent')) {
+          document.getElementById('kpi-emails-sent').innerText = toLatinDigits(em.sent_today || 0);
+        }
+        if (document.getElementById('kpi-emails-failed')) {
+          document.getElementById('kpi-emails-failed').innerText = toLatinDigits(em.failed_today || 0);
+        }
+
+        const emailTable = document.getElementById('email-log-table-body');
+        if (emailTable) {
+          if (em.recent && em.recent.length > 0) {
+            const statusIcon = { sent: 'fa-check-circle', failed: 'fa-times-circle' };
+            const statusLabel = { sent: 'تم الإرسال', failed: 'فشل الإرسال' };
+            const statusBadge = { sent: 'badge-success', failed: 'badge-danger' };
+            emailTable.innerHTML = em.recent.map(e => {
+              const icon = statusIcon[e.status] || 'fa-envelope';
+              const label = statusLabel[e.status] || e.status;
+              const badge = statusBadge[e.status] || 'badge-muted';
+              const errHtml = e.error_message
+                ? `<span style="color:#fca5a5; font-size:11px; max-width:200px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${escapeHtml(e.error_message)}">${escapeHtml(e.error_message)}</span>`
+                : '<span style="color:var(--text-muted); font-size:11px;">—</span>';
+              return `
+                <tr>
+                  <td style="max-width:180px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${escapeHtml(e.recipient_email)}">${escapeHtml(e.recipient_email)}</td>
+                  <td style="font-size:12px; color:var(--text-muted);">${escapeHtml(e.email_type)}</td>
+                  <td style="max-width:200px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${escapeHtml(e.subject)}">${escapeHtml(e.subject)}</td>
+                  <td style="text-align: center;">
+                    <span class="badge ${badge}">
+                      <i class="fa-solid ${icon}"></i> ${label}
+                    </span>
+                  </td>
+                  <td style="text-align: center; font-size:12px; color:var(--text-muted);">${escapeHtml(e.language || '-')}</td>
+                  <td style="font-size:12px; color:var(--text-dim);">${formatTimeAgo(e.time)}</td>
+                  <td style="text-align: center;">${errHtml}</td>
+                </tr>
+              `;
+            }).join('');
+          } else {
+            emailTable.innerHTML = '<tr><td colspan="7" style="text-align: center; color: var(--text-muted); padding: 20px;">لا توجد رسائل بريد إلكتروني مسجلة بعد</td></tr>';
+          }
         }
 
         // ── Render Charts with Chart.js ──
@@ -3164,6 +3436,64 @@
         category.nameAr || category.name || category.id;
     }
 
+    const LANGUAGE_LABELS = {
+      ar: 'العربية', en: 'English', fr: 'Français', tr: 'Türkçe', es: 'Español', de: 'Deutsch', it: 'Italiano', pt: 'Português', ru: 'Русский', zh: '中文'
+    };
+
+    function languageLabel(code) {
+      return LANGUAGE_LABELS[code] || code.toUpperCase();
+    }
+
+    async function loadLanguages() {
+      const newsFilter = document.getElementById('news-language-filter');
+      const sourceFilter = document.getElementById('source-language-filter');
+      const sourceForm = document.getElementById('source-form-language');
+      const newsForm = document.getElementById('news-form-language');
+      if (!newsFilter && !sourceFilter && !sourceForm && !newsForm) return;
+      const selectedNews = newsFilter?.value || '';
+      const selectedSourceFilter = sourceFilter?.value || '';
+      const selectedSourceForm = sourceForm?.value || '';
+      const selectedNewsForm = newsForm?.value || '';
+
+      let newsOpts = '<option value="">جميع اللغات</option>';
+      let sourceFilterOpts = '<option value="">اللغة: كلها</option>';
+      let sourceFormOpts = '<option value="">اختر اللغة</option>';
+      let newsFormOpts = '<option value="">اختر اللغة</option>';
+
+      try {
+        const res = await fetch(`${API_BASE}/languages/list.php`, { credentials: 'include' });
+        const data = await res.json();
+        const languages = data.success && Array.isArray(data.languages) ? data.languages : [];
+        languages.forEach(l => {
+          const code = escapeHtml(l.code);
+          const label = escapeHtml(languageLabel(l.code));
+          newsOpts += `<option value="${code}">${label}</option>`;
+          sourceFilterOpts += `<option value="${code}">${label}</option>`;
+          sourceFormOpts += `<option value="${code}">${label}</option>`;
+          newsFormOpts += `<option value="${code}">${label}</option>`;
+        });
+      } catch (e) {
+        console.error && console.error('loadLanguages failed: ' + e.message);
+      }
+
+      if (newsFilter) {
+        newsFilter.innerHTML = newsOpts;
+        if (selectedNews) newsFilter.value = selectedNews;
+      }
+      if (sourceFilter) {
+        sourceFilter.innerHTML = sourceFilterOpts;
+        if (selectedSourceFilter) sourceFilter.value = selectedSourceFilter;
+      }
+      if (sourceForm) {
+        sourceForm.innerHTML = sourceFormOpts;
+        if (selectedSourceForm) sourceForm.value = selectedSourceForm;
+      }
+      if (newsForm) {
+        newsForm.innerHTML = newsFormOpts;
+        if (selectedNewsForm) newsForm.value = selectedNewsForm;
+      }
+    }
+
     async function loadCategoriesTable() {
       const tbody = document.getElementById('categories-table-body');
       const language = document.getElementById('category-language-filter')?.value || 'ar';
@@ -3532,6 +3862,222 @@
         if (data.success) {
           showToast('تم حذف الخبر بنجاح', 'success');
           loadNews();
+        } else {
+          showToast(data.error || 'فشل الحذف', 'error');
+        }
+      } catch (e) {
+        showToast('خطأ في الاتصال', 'error');
+      }
+    }
+
+    // ─── NEWS SOURCES ───
+    function statusBadgeHtml(status) {
+      const map = {
+        published: '<span class="badge badge-success">منشور</span>',
+        draft: '<span class="badge badge-muted">مسودة</span>',
+        archived: '<span class="badge badge-danger">مؤرشف</span>'
+      };
+      return map[status] || `<span class="badge">${escapeHtml(status || '-')}</span>`;
+    }
+
+    async function loadSources() {
+      const search = document.getElementById('source-search')?.value || '';
+      const status = document.getElementById('source-status-filter')?.value || '';
+      const language = document.getElementById('source-language-filter')?.value || '';
+      const tbody = document.getElementById('sources-table-body');
+      tbody.innerHTML = '<tr><td colspan="10" style="text-align: center; padding: 30px;"><i class="fa-solid fa-spinner fa-spin"></i> جارٍ التحميل...</td></tr>';
+
+      try {
+        const params = new URLSearchParams({ all: '1', limit: 20, page: STATE.sourcesPage });
+        if (search) params.append('search', search);
+        if (status) params.append('status', status);
+        if (language) params.append('language', language);
+
+        const res = await fetch(`${API_BASE}/sources/list.php?${params.toString()}`, { credentials: 'include' });
+        const data = await res.json();
+        if (!data.success || !Array.isArray(data.sources)) {
+          throw new Error(data.error || `HTTP ${res.status}`);
+        }
+
+        const pagination = data.pagination || {};
+        STATE.sourcesTotalPages = pagination.totalPages || 1;
+        STATE.sourcesPage = pagination.page || 1;
+
+        if (data.sources.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="10" style="text-align: center; padding: 30px;">لا توجد مصادر مطابقة</td></tr>';
+          renderSourcesPagination();
+          return;
+        }
+
+        await loadCategories();
+        tbody.innerHTML = data.sources.map(s => {
+          const crawled = s.lastCrawled ? formatDate(s.lastCrawled) : '-';
+          const categoryName = s.categoryName || s.category || '-';
+          return `
+            <tr>
+              <td><code style="font-size: 12px;">${escapeHtml(s.id)}</code></td>
+              <td><b style="font-size: 13px;">${escapeHtml(s.name)}</b></td>
+              <td style="font-size: 12px; color: var(--text-muted); max-width: 220px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="${escapeHtml(s.url)}">${escapeHtml(s.url)}</td>
+              <td><span class="badge badge-info">${escapeHtml(categoryName)}</span></td>
+              <td>${escapeHtml(s.country || '-')}</td>
+              <td><span class="badge badge-secondary">${escapeHtml(s.language || 'ar')}</span></td>
+              <td style="text-align: center; font-weight: 700; font-family: 'Outfit', sans-serif;">${parseFloat(s.score || 0).toFixed(2)}</td>
+              <td style="text-align: center; font-size: 12px; color: var(--text-muted);">${crawled}</td>
+              <td style="text-align: center;">${statusBadgeHtml(s.status)}</td>
+              <td style="text-align: center;">
+                <button class="btn btn-secondary btn-sm" onclick="openEditSourceModal('${escapeHtml(s.id)}')" title="تعديل">
+                  <i class="fa-solid fa-pen"></i>
+                </button>
+                <button class="btn btn-danger btn-sm" onclick="deleteSource('${escapeHtml(s.id)}')" title="حذف">
+                  <i class="fa-solid fa-trash"></i>
+                </button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+
+        renderSourcesPagination();
+
+      } catch (err) {
+        tbody.innerHTML = `<tr><td colspan="10" style="text-align: center; color: var(--danger); padding: 30px;">تعذر تحميل المصادر: ${escapeHtml(err.message)}</td></tr>`;
+      }
+    }
+
+    function changeSourcesPage(delta) {
+      const next = STATE.sourcesPage + delta;
+      if (next < 1 || next > STATE.sourcesTotalPages) return;
+      STATE.sourcesPage = next;
+      loadSources();
+    }
+
+    function renderSourcesPagination() {
+      const bar = document.getElementById('sources-pagination');
+      const barTop = document.getElementById('sources-pagination-top');
+      const info = document.getElementById('sources-page-info');
+      const infoTop = document.getElementById('sources-page-info-top');
+      const prev = document.getElementById('sources-prev-btn');
+      const prevTop = document.getElementById('sources-prev-btn-top');
+      const next = document.getElementById('sources-next-btn');
+      const nextTop = document.getElementById('sources-next-btn-top');
+      if (!bar && !barTop) return;
+      if (STATE.sourcesTotalPages <= 1) {
+        if (bar) bar.style.display = 'none';
+        if (barTop) barTop.style.display = 'none';
+        return;
+      }
+      if (bar) bar.style.display = 'flex';
+      if (barTop) barTop.style.display = 'flex';
+      if (info) info.innerText = `صفحة ${STATE.sourcesPage} من ${STATE.sourcesTotalPages}`;
+      if (infoTop) infoTop.innerText = `صفحة ${STATE.sourcesPage} من ${STATE.sourcesTotalPages}`;
+      if (prev) prev.disabled = STATE.sourcesPage <= 1;
+      if (prevTop) prevTop.disabled = STATE.sourcesPage <= 1;
+      if (next) next.disabled = STATE.sourcesPage >= STATE.sourcesTotalPages;
+      if (nextTop) nextTop.disabled = STATE.sourcesPage >= STATE.sourcesTotalPages;
+    }
+
+    function populateSourceCategorySelect() {
+      const select = document.getElementById('source-form-category');
+      if (!select) return;
+      const selected = select.value;
+      let opts = '<option value="">اختر القسم</option>';
+      STATE.categories.forEach(c => {
+        opts += `<option value="${escapeHtml(c.id)}">${escapeHtml(c.nameAr || c.name || c.id)}</option>`;
+      });
+      select.innerHTML = opts;
+      if (selected) select.value = selected;
+    }
+
+    function openAddSourceModal() {
+      document.getElementById('source-modal-title').innerText = 'إضافة مصدر إخباري جديد';
+      document.getElementById('source-edit-id').value = '';
+      document.getElementById('source-form-id').readOnly = false;
+      document.getElementById('source-form-id').value = '';
+      document.getElementById('source-form-name').value = '';
+      document.getElementById('source-form-url').value = '';
+      document.getElementById('source-form-language').value = 'ar';
+      document.getElementById('source-form-country').value = '';
+      document.getElementById('source-form-status').value = 'published';
+      document.getElementById('source-form-score').value = '0.00';
+      populateSourceCategorySelect();
+      openModal('source-modal');
+    }
+
+    async function openEditSourceModal(id) {
+      try {
+        const res = await fetch(`${API_BASE}/sources/get.php?id=${encodeURIComponent(id)}`, { credentials: 'include' });
+        const data = await res.json();
+        if (!data.success || !data.source) {
+          showToast('تعذر جلب تفاصيل المصدر', 'error');
+          return;
+        }
+        const s = data.source;
+        document.getElementById('source-modal-title').innerText = 'تعديل المصدر';
+        document.getElementById('source-edit-id').value = s.id;
+        document.getElementById('source-form-id').readOnly = true;
+        document.getElementById('source-form-id').value = s.id;
+        document.getElementById('source-form-name').value = s.name || '';
+        document.getElementById('source-form-url').value = s.url || '';
+        document.getElementById('source-form-language').value = s.language || 'ar';
+        document.getElementById('source-form-country').value = s.country || '';
+        document.getElementById('source-form-status').value = s.status || 'published';
+        document.getElementById('source-form-score').value = parseFloat(s.score || 0).toFixed(2);
+        populateSourceCategorySelect();
+        document.getElementById('source-form-category').value = s.category || '';
+        openModal('source-modal');
+      } catch (err) {
+        showToast('خطأ في جلب المصدر', 'error');
+      }
+    }
+
+    async function saveSource(e) {
+      e.preventDefault();
+      const id = document.getElementById('source-edit-id').value;
+      const formId = document.getElementById('source-form-id').value;
+      const name = document.getElementById('source-form-name').value;
+      const url = document.getElementById('source-form-url').value;
+      const category = document.getElementById('source-form-category').value;
+      const country = document.getElementById('source-form-country').value;
+      const language = document.getElementById('source-form-language').value;
+      const status = document.getElementById('source-form-status').value;
+      const score = parseFloat(document.getElementById('source-form-score').value) || 0;
+
+      const btn = document.getElementById('btn-save-source');
+      btn.disabled = true;
+
+      try {
+        const isEdit = !!id;
+        const urlEndpoint = isEdit ? `${API_BASE}/sources/update.php` : `${API_BASE}/sources/create.php`;
+        const body = { id: formId, name, url, category, country, language, status, score };
+
+        const res = await fetch(urlEndpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify(body)
+        });
+        const data = await res.json();
+        if (data.success) {
+          showToast(isEdit ? 'تم تحديث المصدر بنجاح' : 'تمت إضافة المصدر بنجاح', 'success');
+          closeModal('source-modal');
+          loadSources();
+        } else {
+          showToast(data.error || 'فشل العملية', 'error');
+        }
+      } catch (err) {
+        showToast('تعذر حفظ المصدر', 'error');
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function deleteSource(id) {
+      if (!confirm('هل أنت متأكد من حذف هذا المصدر نهائياً؟')) return;
+      try {
+        const res = await fetch(`${API_BASE}/sources/delete.php?id=${encodeURIComponent(id)}`, { credentials: 'include' });
+        const data = await res.json();
+        if (data.success) {
+          showToast(data.message || 'تم حذف المصدر بنجاح', 'success');
+          loadSources();
         } else {
           showToast(data.error || 'فشل الحذف', 'error');
         }

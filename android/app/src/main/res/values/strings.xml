@@ -1,4 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">يلا نيوز</string>
+    <!-- Default / Latin application label shown in system settings. -->
+    <string name="app_name">YallaNews</string>
+    <!-- Fixed launcher label for the Arabic activity alias (not device-locale dependent). -->
+    <string name="app_name_arabic">يلا نيوز</string>
+    <!-- Fixed launcher label for the Latin activity alias. -->
+    <string name="app_name_latin">YallaNews</string>
 </resources>

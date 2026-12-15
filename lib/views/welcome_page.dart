@@ -4,6 +4,7 @@ import '../l10n/app_localizations.dart';
 import '../models/city_registry.dart';
 import '../services/app_settings.dart';
 import '../services/auth_service.dart';
+import '../services/background_crawler_service.dart';
 import 'splash_page.dart';
 import 'auth/login_page.dart';
 
@@ -206,6 +207,7 @@ class _WelcomePageState extends State<WelcomePage> {
   Future<void> _authenticateAnonymously() async {
     setState(() => _isLoading = true);
     try {
+      await BackgroundCrawlerService.instance.pause();
       final result = await AuthService.instance.loginAnonymously();
       if (result['success'] == true && mounted) {
         await AppSettings.instance.completeFirstRun();
@@ -234,6 +236,7 @@ class _WelcomePageState extends State<WelcomePage> {
         setState(() => _isLoading = false);
       }
     } finally {
+      await BackgroundCrawlerService.instance.resume();
       if (mounted) setState(() => _isLoading = false);
     }
   }
@@ -241,6 +244,7 @@ class _WelcomePageState extends State<WelcomePage> {
   Future<void> _authenticate() async {
     setState(() => _isLoading = true);
     try {
+      await BackgroundCrawlerService.instance.pause();
       final result = await Navigator.of(context).push(
         MaterialPageRoute(builder: (_) => const LoginPage()),
       );
@@ -253,6 +257,7 @@ class _WelcomePageState extends State<WelcomePage> {
         setState(() => _isLoading = false);
       }
     } finally {
+      await BackgroundCrawlerService.instance.resume();
       if (mounted) setState(() => _isLoading = false);
     }
   }
@@ -260,6 +265,7 @@ class _WelcomePageState extends State<WelcomePage> {
   Future<void> _authenticateWithPhone() async {
     setState(() => _isLoading = true);
     try {
+      await BackgroundCrawlerService.instance.pause();
       final result = await Navigator.of(context).push(
         MaterialPageRoute(builder: (_) => const LoginPage()),
       );
@@ -272,6 +278,7 @@ class _WelcomePageState extends State<WelcomePage> {
         setState(() => _isLoading = false);
       }
     } finally {
+      await BackgroundCrawlerService.instance.resume();
       if (mounted) setState(() => _isLoading = false);
     }
   }

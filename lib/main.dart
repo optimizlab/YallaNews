@@ -11,6 +11,7 @@ import 'l10n/app_localizations.dart';
 import 'services/analytics_service.dart';
 import 'services/app_settings.dart';
 import 'services/auth_service.dart';
+import 'services/localized_app_identity_service.dart';
 import 'services/prayer/athan_service.dart';
 import 'services/prayer/adhan_audio_service.dart';
 import 'services/prayer/adhan_service.dart';
@@ -21,6 +22,7 @@ import 'services/server_api_service.dart';
 import 'services/yalla_engine_service.dart';
 import 'services/tts_service.dart';
 import 'services/ai_service.dart';
+import 'utils/logger.dart';
 import 'views/home_page.dart';
 import 'views/welcome_page.dart';
 import 'views/splash_page.dart';
@@ -66,7 +68,7 @@ Future<void> main() async {
   if (Platform.isAndroid || Platform.isIOS) {
     try {
       await MobileAds.instance.initialize();
-      debugPrint('[ADMOB] Google Mobile Ads SDK initialized');
+      Logger.d('Google Mobile Ads SDK initialized', name: 'ADMOB');
     } catch (_) {}
   }
   // Restore the user's login session before the UI is built so a connected
@@ -76,24 +78,31 @@ Future<void> main() async {
   try {
     await AuthService.instance.init();
   } catch (e, stack) {
-    debugPrint('[AuthService] init failed: $e\n$stack');
+    Logger.d('$e\n$stack', name: 'AuthService');
   }
   try {
     await AdhanService.instance.init();
   } catch (e, stack) {
-    debugPrint('[AdhanService] init failed: $e\n$stack');
+    Logger.d('$e\n$stack', name: 'AdhanService');
   }
   try {
     await AdhanAudioService.instance.init();
   } catch (e, stack) {
-    debugPrint('[AdhanAudioService] init failed: $e\n$stack');
+    Logger.d('$e\n$stack', name: 'AdhanAudioService');
   }
   // Restore saved preferences (theme mode, locale, ...) before the UI is built
   // so the selected theme is applied on all views from the first frame.
   try {
     await AppSettings.instance.loadSettings();
   } catch (e, stack) {
-    debugPrint('[AppSettings] loadSettings failed: $e\n$stack');
+    Logger.d('$e\n$stack', name: 'AppSettings');
+  }
+  // Apply the localized application identity for the persisted language at
+  // startup (launcher label on Android, in-app title everywhere).
+  try {
+    await LocalizedAppIdentityService.instance.initialize();
+  } catch (e, stack) {
+    Logger.d('$e\n$stack', name: 'LocalizedAppIdentityService');
   }
   // Initialize the offline-first Athan system: populate the local database on
   // first install, run monthly sync/recovery, and schedule native alarms from
@@ -103,7 +112,7 @@ Future<void> main() async {
   try {
     await AthanService.instance.initialize();
   } catch (e, stack) {
-    debugPrint('[AthanService] initialize failed: $e\n$stack');
+    Logger.d('$e\n$stack', name: 'AthanService');
   }
   // Initialize the reward ad service so rewarded interstitials can preload and
   // show when users meet engagement thresholds (2+ articles read, 5+ seconds).
@@ -219,9 +228,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         : TextDirection.ltr;
 
     return MaterialApp(
-      title: AppLocalizations(
-        locale ?? const Locale('ar'),
-      ).translate('appName'),
+      title: LocalizedAppIdentityService.instance.currentAppName,
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,

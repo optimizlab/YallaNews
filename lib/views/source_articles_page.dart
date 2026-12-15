@@ -413,6 +413,9 @@ class _SourceArticlesPageState extends State<SourceArticlesPage> {
         ),
         title: Text(
           widget.source.name,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          softWrap: false,
           style: GoogleFonts.outfit(
             fontSize: 18,
             fontWeight: FontWeight.bold,
