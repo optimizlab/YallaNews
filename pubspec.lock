@@ -50,12 +50,11 @@ packages:
     source: hosted
     version: "6.8.1"
   audioplayers_android:
-    dependency: transitive
+    dependency: "direct overridden"
     description:
-      name: audioplayers_android
-      sha256: f5ff5b15620fbab8cb0849e9636c48e2b96c3f0f71723bbbe2ad3c761b205f05
-      url: "https://pub.dev"
-    source: hosted
+      path: "vendor/audioplayers_android-5.3.0"
+      relative: true
+    source: path
     version: "5.3.0"
   audioplayers_darwin:
     dependency: transitive
@@ -281,10 +280,9 @@ packages:
   flutter_local_notifications:
     dependency: "direct main"
     description:
-      name: flutter_local_notifications
-      sha256: ef41ae901e7529e52934feba19ed82827b11baa67336829564aeab3129460610
-      url: "https://pub.dev"
-    source: hosted
+      path: "vendor/flutter_local_notifications-18.0.1"
+      relative: true
+    source: path
     version: "18.0.1"
   flutter_local_notifications_linux:
     dependency: transitive
@@ -323,10 +321,9 @@ packages:
   flutter_tts:
     dependency: "direct main"
     description:
-      name: flutter_tts
-      sha256: ce5eb209b40e95f2f4a1397116c87ab2fcdff32257d04ed7a764e75894c03775
-      url: "https://pub.dev"
-    source: hosted
+      path: "vendor/flutter_tts"
+      relative: true
+    source: path
     version: "4.2.5"
   flutter_web_plugins:
     dependency: transitive
@@ -350,12 +347,11 @@ packages:
     source: hosted
     version: "13.0.4"
   geolocator_android:
-    dependency: transitive
+    dependency: "direct overridden"
     description:
-      name: geolocator_android
-      sha256: fcb1760a50d7500deca37c9a666785c047139b5f9ee15aa5469fae7dbbe3170d
-      url: "https://pub.dev"
-    source: hosted
+      path: "vendor/geolocator_android-4.6.2"
+      relative: true
+    source: path
     version: "4.6.2"
   geolocator_apple:
     dependency: transitive
@@ -408,10 +404,9 @@ packages:
   google_mobile_ads:
     dependency: "direct main"
     description:
-      name: google_mobile_ads
-      sha256: "0d4a3744b5e8ed1b8be6a1b452d309f811688855a497c6113fc4400f922db603"
-      url: "https://pub.dev"
-    source: hosted
+      path: "vendor/google_mobile_ads"
+      relative: true
+    source: path
     version: "5.3.1"
   hooks:
     dependency: transitive
@@ -470,12 +465,11 @@ packages:
     source: hosted
     version: "1.1.0"
   jni:
-    dependency: transitive
+    dependency: "direct overridden"
     description:
-      name: jni
-      sha256: "2e91e6087291affd10b31b6c872f3e3ac7dc5d93b51b5ba485d930c8f08bde6c"
-      url: "https://pub.dev"
-    source: hosted
+      path: "vendor/jni-1.1.2"
+      relative: true
+    source: path
     version: "1.1.2"
   jni_util:
     dependency: transitive
@@ -600,10 +594,9 @@ packages:
   package_info_plus:
     dependency: "direct main"
     description:
-      name: package_info_plus
-      sha256: "468c26b4254ab01979fa5e4a98cb343ea3631b9acee6f21028997419a80e1a20"
-      url: "https://pub.dev"
-    source: hosted
+      path: "vendor/package_info_plus-9.0.1"
+      relative: true
+    source: path
     version: "9.0.1"
   package_info_plus_platform_interface:
     dependency: transitive
@@ -638,12 +631,11 @@ packages:
     source: hosted
     version: "2.1.5"
   path_provider_android:
-    dependency: transitive
+    dependency: "direct overridden"
     description:
-      name: path_provider_android
-      sha256: "3b4c1fc3aa55ddc9cd4aa6759984330d5c8e66aa7702a6223c61540dc6380c37"
-      url: "https://pub.dev"
-    source: hosted
+      path: "vendor/path_provider_android-2.2.19"
+      relative: true
+    source: path
     version: "2.2.19"
   path_provider_foundation:
     dependency: transitive
@@ -883,12 +875,11 @@ packages:
     source: hosted
     version: "2.4.2"
   sqflite_android:
-    dependency: transitive
+    dependency: "direct overridden"
     description:
-      name: sqflite_android
-      sha256: "2b3070c5fa881839f8b402ee4a39c1b4d561704d4ebbbcfb808a119bc2a1701b"
-      url: "https://pub.dev"
-    source: hosted
+      path: "vendor/sqflite_android-2.4.1"
+      relative: true
+    source: path
     version: "2.4.1"
   sqflite_common:
     dependency: transitive
@@ -1211,12 +1202,11 @@ packages:
     source: hosted
     version: "0.10.10"
   workmanager_android:
-    dependency: transitive
+    dependency: "direct overridden"
     description:
-      name: workmanager_android
-      sha256: ffe8aa061885370c9363f7ae2d2196d31855217c58e7b15899d915d36c768c4a
-      url: "https://pub.dev"
-    source: hosted
+      path: "vendor/workmanager_android-0.10.9"
+      relative: true
+    source: path
     version: "0.10.9"
   workmanager_apple:
     dependency: transitive

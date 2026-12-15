@@ -1,0 +1,27 @@
+{
+  "buildFiles": [
+    "D:\\FLUTTER_PROJECTS\\YallaNews\\vendor\\jni-1.1.2\\src\\CMakeLists.txt"
+  ],
+  "cleanCommandsComponents": [
+    [
+      "C:\\Users\\vPro\\AppData\\Local\\Android\\Sdk\\cmake\\3.22.1\\bin\\ninja.exe",
+      "-C",
+      "D:\\FLUTTER_PROJECTS\\YallaNews\\vendor\\jni-1.1.2\\android\\.cxx\\RelWithDebInfo\\2k376x5z\\x86",
+      "clean"
+    ]
+  ],
+  "buildTargetsCommandComponents": [
+    "C:\\Users\\vPro\\AppData\\Local\\Android\\Sdk\\cmake\\3.22.1\\bin\\ninja.exe",
+    "-C",
+    "D:\\FLUTTER_PROJECTS\\YallaNews\\vendor\\jni-1.1.2\\android\\.cxx\\RelWithDebInfo\\2k376x5z\\x86",
+    "{LIST_OF_TARGETS_TO_BUILD}"
+  ],
+  "libraries": {
+    "jni::@6890427a1f51a3e7e1df": {
+      "artifactName": "jni",
+      "abi": "x86",
+      "output": "D:\\FLUTTER_PROJECTS\\YallaNews\\build\\jni\\intermediates\\cxx\\RelWithDebInfo\\2k376x5z\\obj\\x86\\libdartjni.so",
+      "runtimeFiles": []
+    }
+  }
+}

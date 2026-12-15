@@ -1,0 +1,5 @@
+# ninja log v5
+0	201	8190575647032664	CMakeFiles/jni.dir/include/dart_api_dl.c.o	89cb8756628138a9
+19	242	8190575647442732	CMakeFiles/jni.dir/dartjni.c.o	96b710a7666e9242
+7	684	8190575651837375	CMakeFiles/jni.dir/third_party/global_jni_env.c.o	186933ee0ec134c7
+684	787	8190575652927200	D:/FLUTTER_PROJECTS/YallaNews/build/jni/intermediates/cxx/RelWithDebInfo/2k376x5z/obj/arm64-v8a/libdartjni.so	bd53ff6a0daab2c2
