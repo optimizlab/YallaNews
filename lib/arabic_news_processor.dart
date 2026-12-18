@@ -9,6 +9,7 @@ import '../models/news_model.dart';
 import '../models/news_source.dart';
 import '../services/yalla_engine_service.dart';
 import '../services/gemma_service.dart';
+import '../services/news_brain_ffi.dart';
 import '../services/arabic_normalizer.dart';
 import '../services/knowledge_extraction_service.dart';
 import '../database/news_db.dart';
@@ -382,7 +383,21 @@ class ArabicNewsProcessor {
         updatedStructuredData['language'] = detectedLanguage;
         updatedStructuredData['ai_engine'] = 'gemma';
 
-        // Classify via Gemma
+        // Press-editor gate: Gemma must only classify a real news segment
+        // (actual article body). Never tailor classification to malformed or
+        // non-article segmentation (section headers, nav links, category pages,
+        // digests, boilerplate).
+        final realSegment = '${article.title} ${article.summary} ${article.content}'.trim();
+        final bool isRealArticle = await _isRealNewsSegment(article, realSegment: realSegment);
+        if (!isRealArticle) {
+          _log('[CLASSIFICATION] Skipped Gemma for non-real-news segment: ${article.url}');
+          updatedStructuredData['gemma_skipped'] = true;
+          updatedStructuredData['gemma_skip_reason'] = 'non_real_news_segment';
+          classified.add(article);
+          continue;
+        }
+
+        // Classify via Gemma using the real news segment only
         Map<String, dynamic>? classification;
         try {
           classification = await gemma.classifyArticle(
@@ -452,7 +467,52 @@ class ArabicNewsProcessor {
     
     return classified;
   }
-  
+
+  /// Returns true when [article] carries a real news segment (actual article
+  /// body) that Gemma should classify. Rejects section headers, category pages,
+  /// nav links, digests, and malformed/non-article boilerplate so Gemma is
+  /// never asked to classify garbage segmentation.
+  Future<bool> _isRealNewsSegment(
+    NewsModel article, {
+    required String realSegment,
+  }) async {
+    final title = article.title.trim();
+    final content = article.content.trim();
+    final summary = article.summary.trim();
+
+    // A real article needs a substantive title and a real body.
+    if (title.length < 8) return false;
+    if (content.isEmpty || content.length < 80) return false;
+
+    // Real article prose contains sentence endings; pure labels/nav tokens do
+    // not. Allow longer label-free bodies through even without punctuation.
+    final hasSentenceEnding = content.contains('.') ||
+        content.contains('؟') ||
+        content.contains('!') ||
+        content.contains('।');
+    if (!hasSentenceEnding && content.length < 300) return false;
+
+    // Press-editor AI validation via newsBrain C++ DLL (Gemma backend). Returns
+    // false for section headers, category pages, nav links, digests, and any
+    // non-article boilerplate.
+    final newsBrain = NewsBrainService.instance;
+    if (newsBrain.isAvailable) {
+      try {
+        final isReal = await newsBrain.isRealNews(
+          title: title,
+          content: content,
+          summary: summary,
+          url: article.url,
+        );
+        if (!isReal) return false;
+      } catch (_) {
+        // Fall through to the deterministic checks above.
+      }
+    }
+
+    return true;
+  }
+
   /// Detect duplicates and group related articles into events
   Future<List<NewsModel>> _detectDuplicatesAndEvents(List<NewsModel> articles) async {
     if (articles.isEmpty) return [];

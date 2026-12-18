@@ -30,7 +30,7 @@ import 'widgets/mini_audio_player.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await ensureTimezoneInitialized();
+  // Timezone data is initialized after runApp in _initializeBackgroundServices.
   final brightness =
       WidgetsBinding.instance.platformDispatcher.platformBrightness;
   SystemChrome.setSystemUIOverlayStyle(
@@ -62,65 +62,68 @@ Future<void> main() async {
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;
   }
-  // Initialize Google Mobile Ads SDK on Android/iOS so banner, native, and
-  // rewarded ads can load. PlatformAds.initialize() is a stub on non-mobile
-  // platforms; the real SDK init must run here.
-  if (Platform.isAndroid || Platform.isIOS) {
-    try {
-      await MobileAds.instance.initialize();
-      Logger.d('Google Mobile Ads SDK initialized', name: 'ADMOB');
-    } catch (_) {}
-  }
-  // Restore the user's login session before the UI is built so a connected
-  // user stays logged in across app restarts. Failures here must never block
-  // runApp(), otherwise a transient network error on relaunch produces a
-  // white screen instead of the UI.
-  try {
-    await AuthService.instance.init();
-  } catch (e, stack) {
-    Logger.d('$e\n$stack', name: 'AuthService');
-  }
-  try {
-    await AdhanService.instance.init();
-  } catch (e, stack) {
-    Logger.d('$e\n$stack', name: 'AdhanService');
-  }
-  try {
-    await AdhanAudioService.instance.init();
-  } catch (e, stack) {
-    Logger.d('$e\n$stack', name: 'AdhanAudioService');
-  }
-  // Restore saved preferences (theme mode, locale, ...) before the UI is built
-  // so the selected theme is applied on all views from the first frame.
+  // Only load local preferences and cached session before the first frame so
+  // first install and cold starts render immediately without network/DB/SDK stalls.
   try {
     await AppSettings.instance.loadSettings();
   } catch (e, stack) {
     Logger.d('$e\n$stack', name: 'AppSettings');
   }
-  // Apply the localized application identity for the persisted language at
-  // startup (launcher label on Android, in-app title everywhere).
   try {
-    await LocalizedAppIdentityService.instance.initialize();
+    await AuthService.instance.restoreLocalSession();
   } catch (e, stack) {
-    Logger.d('$e\n$stack', name: 'LocalizedAppIdentityService');
+    Logger.d('$e\n$stack', name: 'AuthService');
   }
-  // Initialize the offline-first Athan system: populate the local database on
-  // first install, run monthly sync/recovery, and schedule native alarms from
-  // the database. This runs independently of the UI and never triggers an API
-  // call as a consequence of opening the Athan screen. Failures are swallowed
-  // so a slow/unreachable API cannot white-screen the app on relaunch.
+
+  runApp(const MyApp());
+
+  // Defer heavy / network / plugin initializations until after the first frame.
+  unawaited(_initializeBackgroundServices());
+}
+
+Future<void> _initializeBackgroundServices() async {
+  await Future<void>.delayed(Duration.zero);
+
+  if (Platform.isAndroid || Platform.isIOS) {
+    unawaited(
+      MobileAds.instance
+          .initialize()
+          .then((_) => Logger.d('Google Mobile Ads SDK initialized', name: 'ADMOB'))
+          .catchError((_) {}),
+    );
+  }
+
+  unawaited(
+    AuthService.instance.init().catchError((e, stack) {
+      Logger.d('$e\n$stack', name: 'AuthService');
+    }),
+  );
+  unawaited(
+    AdhanService.instance.init().catchError((e, stack) {
+      Logger.d('$e\n$stack', name: 'AdhanService');
+    }),
+  );
+  unawaited(
+    AdhanAudioService.instance.init().catchError((e, stack) {
+      Logger.d('$e\n$stack', name: 'AdhanAudioService');
+    }),
+  );
+  unawaited(
+    LocalizedAppIdentityService.instance.initialize().catchError((e, stack) {
+      Logger.d('$e\n$stack', name: 'LocalizedAppIdentityService');
+    }),
+  );
+
+  // Initialize timezone data before AthanService so alarm scheduling has TZ info.
   try {
+    await ensureTimezoneInitialized();
     await AthanService.instance.initialize();
   } catch (e, stack) {
     Logger.d('$e\n$stack', name: 'AthanService');
   }
-  // Initialize the reward ad service so rewarded interstitials can preload and
-  // show when users meet engagement thresholds (2+ articles read, 5+ seconds).
+
   unawaited(RewardAdService.instance.initialize());
-  // Initialize the embedded AI engine (yalla_core) so Ask This News can use it
-  // for grounded answers. Failures are swallowed — the chat falls back offline.
   unawaited(AIService.instance.initialize().catchError((_) => null));
-  runApp(const MyApp());
 }
 
 /// Keeps Android's system navigation controls readable against the active

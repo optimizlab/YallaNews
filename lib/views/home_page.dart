@@ -31,6 +31,7 @@ import 'bookmarks_page.dart';
 import 'settings_page.dart';
 import 'daily_briefing_page.dart';
 import 'personalized_feed_page.dart';
+import 'profile_page.dart';
 import 'auth/login_page.dart';
 import 'about_us_page.dart';
 import 'contact_page.dart';
@@ -54,6 +55,27 @@ bool _isValidArticle(NewsModel article) {
     debugPrint('[HOME VALIDATION] Rejected: empty title/image');
     return false;
   }
+
+  // Minimum word count: real headlines need at least 3 words.
+  final headlineWords = title.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+  if (headlineWords.length < 3) {
+    debugPrint('[HOME VALIDATION] Rejected: title too short (<3 words)');
+    return false;
+  }
+
+  // Reject TV channel / network names as titles (e.g. "Direct TV").
+  final titleLower = title.toLowerCase();
+  const channelNames = <String>{
+    'direct tv','directv','sky','nbc','abc','cbs','fox','cnn international',
+    'euronews','al arabiya','alarabiya','al jazeera english','bein sports',
+    'bein sport','rt','rt france','trt','trt arabi','daazn','espn',
+    'sky news','france 24','dw','bbc','cnn',
+  };
+  if (channelNames.contains(titleLower)) {
+    debugPrint('[HOME VALIDATION] Rejected: channel/network name as title');
+    return false;
+  }
+
   if (url.isEmpty || url.length < 10) {
     debugPrint('[HOME VALIDATION] Rejected: bad url');
     return false;
@@ -61,6 +83,34 @@ bool _isValidArticle(NewsModel article) {
   if (content.isEmpty || content.length < 50) {
     debugPrint('[HOME VALIDATION] Rejected: short content');
     return false;
+  }
+
+  // Reject section / category intro boilerplate (e.g. "Toute l'actualité sur le sujet...").
+  final contentLower = content.toLowerCase();
+  final sectionIntroIndicators = <String>[
+    'toute l actualité sur le sujet',
+    'toute lactualité sur le sujet',
+    'toute l’actualité sur le sujet',
+    'consultez l ensemble des articles',
+    'consultez lensemble des articles',
+    'consultez l’ensemble des articles',
+    'de la rubrique',
+    'publiés par',
+    'publies par',
+    'publiés par le',
+    'l ensemble des articles',
+    'lensemble des articles',
+    'l’ensemble des articles',
+    'actualités sur le sujet',
+    'actualites sur le sujet',
+    'toute lactualite sur le sujet',
+    'toute l actualite sur le sujet',
+  ];
+  for (final indicator in sectionIntroIndicators) {
+    if (contentLower.contains(indicator)) {
+      debugPrint('[HOME VALIDATION] Rejected: section/category intro boilerplate');
+      return false;
+    }
   }
 
   final uri = Uri.tryParse(url);
@@ -728,52 +778,20 @@ class _HomePageState extends State<HomePage> {
         widget.engineService.addLog('[NEWSAPI] Merge: 0 articles fetched');
       }
 
-      // ─── 3. Filter policy-compliant ───
+      // ─── 3. Filter policy-compliant and render immediately ───
       rawList = _filterPolicyCompliantArticles(rawList);
 
-      // ─── 4. Validate + LLM regenerate (Ollama where available) ───
-      final validatedArticles = await _validateAndRegenerateArticles(rawList);
-
-      // ─── 5. Blend + LLM synthesize across sources ───
-      final blendedArticles = await NewsBlenderService.instance
-          .blendArticlesAsync(validatedArticles);
-
-      // ─── 6. Push new/blended articles to our server ───
-      // Fire-and-forget: never block the UI on server uploads.
-      unawaited(_pushArticlesToApi(blendedArticles));
-
-      // ─── 7. Trending ───
-      List<NewsModel> trending = <NewsModel>[];
-      try {
-        trending = await ServerApiService.getTrending(
-          limit: 10,
-          language: language ?? 'ar',
-        ).timeout(const Duration(seconds: 10));
-      } catch (_) {
-        trending = <NewsModel>[];
-      }
-      if (loadGeneration != _dataLoadGeneration) return;
-
-      debugPrint(
-        '[HOME] Loaded ${rawList.length} articles (blended: ${blendedArticles.length})',
-      );
-
-      // Show articles immediately
-      if (mounted && blendedArticles.isNotEmpty) {
-        _rawArticles = blendedArticles;
-        _allArticles = List.from(blendedArticles);
-        _articles = List.from(blendedArticles);
+      if (mounted && rawList.isNotEmpty) {
+        _rawArticles = List.from(rawList);
+        _allArticles = List.from(rawList);
+        _articles = List.from(rawList);
         _safeSetState(() {
           _selectedCategory = 'all';
           _categories = CategoryService.instance.categories;
-          _trendingSearches = trending
-              .map((t) => t.title)
-              .where((q) => q.isNotEmpty)
-              .toList();
           _isLoading = false;
         });
-        _applyBlendedArticles(blendedArticles);
-        CategoryService.instance.updateCategoryCounts(blendedArticles);
+        _applyBlendedArticles(rawList);
+        CategoryService.instance.updateCategoryCounts(rawList);
       } else if (mounted && _rawArticles.isEmpty) {
         _safeSetState(() {
           _isLoading = false;
@@ -782,11 +800,47 @@ class _HomePageState extends State<HomePage> {
         });
       }
 
-      // ─── 8. Crawler: smart trigger on all platforms ───
+      // ─── 4. Fetch trending in background without blocking initial feed ───
+      final trendingFuture = ServerApiService.getTrending(
+        limit: 10,
+        language: language ?? 'ar',
+      ).timeout(const Duration(seconds: 10)).catchError((_) => <NewsModel>[]);
+      unawaited(
+        trendingFuture.then((trending) {
+          if (!mounted || loadGeneration != _dataLoadGeneration) return;
+          if (trending.isNotEmpty) {
+            _safeSetState(() {
+              _trendingSearches = trending
+                  .map((t) => t.title)
+                  .where((q) => q.isNotEmpty)
+                  .toList();
+            });
+          }
+        }),
+      );
+
+      // ─── 5. Validate + blend in background, then push ───
+      unawaited(() async {
+        final validatedArticles = await _validateAndRegenerateArticles(rawList);
+        if (!mounted || loadGeneration != _dataLoadGeneration) return;
+        final blendedArticles = await NewsBlenderService.instance
+            .blendArticlesAsync(validatedArticles);
+        if (!mounted || loadGeneration != _dataLoadGeneration) return;
+        debugPrint(
+          '[HOME] Loaded ${rawList.length} articles (blended: ${blendedArticles.length})',
+        );
+        if (blendedArticles.isNotEmpty) {
+          _applyBlendedArticles(blendedArticles);
+          CategoryService.instance.updateCategoryCounts(blendedArticles);
+        }
+        unawaited(_pushArticlesToApi(blendedArticles));
+      }());
+
+      // ─── 6. Crawler: smart trigger on all platforms ───
       unawaited(
         _setupLocalDbAndCrawler(
-          blendedArticles,
-          trending,
+          rawList,
+          const <NewsModel>[],
           loadGeneration: loadGeneration,
           allowCachedFallback: !skipCachedArticles,
         ),
@@ -937,23 +991,11 @@ class _HomePageState extends State<HomePage> {
             },
           ),
         );
-        // On Wi-Fi, crawl sources immediately so the server and the feed are
-        // fed with the latest news instead of stale cached articles.
+        // Refresh NewsAPI headlines after initial render; CrawlerScheduler
+        // already handles the initial background crawl without duplicating it.
         Future.delayed(const Duration(seconds: 6), () {
           if (!mounted) return;
           unawaited(_refreshNewsNow());
-          unawaited(
-            BackgroundCrawlerService.instance.startSilentCrawl(
-              engineService: widget.engineService,
-              context: context,
-              requireWifi: false,
-              onComplete: () {
-                if (mounted && _pendingArticles.isNotEmpty) {
-                  _flushPendingArticles();
-                }
-              },
-            ),
-          );
         });
       } else {
         await _articleSubscription?.cancel();
@@ -2703,6 +2745,19 @@ class _HomePageState extends State<HomePage> {
                 onTap: () {
                   Navigator.pop(context);
                   _safeSetState(() => _currentIndex = 4);
+                },
+              ),
+              _DrawerItem(
+                icon: Icons.person_rounded,
+                label: l10n.translate('profile'),
+                onTap: () {
+                  Navigator.pop(context);
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const ProfilePage(embedded: false),
+                    ),
+                  );
                 },
               ),
               _DrawerItem(

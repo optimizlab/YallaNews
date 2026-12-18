@@ -16,8 +16,18 @@ class LaunchMode {
   static const LaunchMode externalApplication = LaunchMode._();
   const LaunchMode._();
 }
-Future<bool> launchUrl(Uri uri, {LaunchMode? mode}) async => false;
-Future<bool> canLaunchUrl(Uri uri) async => false;
+Future<bool> launchUrl(Uri uri, {LaunchMode? mode}) async {
+  if (Platform.isWindows) {
+    try {
+      await Process.run('cmd', ['/c', 'start', uri.toString()], runInShell: true);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+  return false;
+}
+Future<bool> canLaunchUrl(Uri uri) async => Platform.isWindows;
 
 // ── WebView stubs ──
 class WebViewController {
@@ -31,7 +41,11 @@ class WebViewController {
   Future<void> loadFile(String asset) async {}
   Future<String> getCurrentUrl() async => '';
   void dispose() {}
-  var value;
+  final value = _WebViewControllerValue();
+}
+
+class _WebViewControllerValue {
+  bool get isInitialized => true;
 }
 
 class JavaScriptMode {

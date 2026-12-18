@@ -1,0 +1,3 @@
+D:/FLUTTER_PROJECTS/YallaNews/vendor/jni-1.1.2/android/.cxx/Debug/02q1l2s1/x86/CMakeFiles/jni.dir
+D:/FLUTTER_PROJECTS/YallaNews/vendor/jni-1.1.2/android/.cxx/Debug/02q1l2s1/x86/CMakeFiles/edit_cache.dir
+D:/FLUTTER_PROJECTS/YallaNews/vendor/jni-1.1.2/android/.cxx/Debug/02q1l2s1/x86/CMakeFiles/rebuild_cache.dir

@@ -14,9 +14,9 @@ import '../services/tts_service.dart';
 import '../services/ai_service.dart';
 import '../services/ai_ffi.dart';
 import '../widgets/ask_this_news_widget.dart';
-import '../services/platform_stubs.dart'
-   show WebViewController, WebViewWidget, WebViewPopupWindowPolicy,
-        JavaScriptMode, LaunchMode, launchUrl;
+import 'package:url_launcher/url_launcher.dart';
+import 'package:webview_flutter/webview_flutter.dart';
+import 'package:webview_flutter_windows/webview_flutter_windows.dart' as wvw;
 import '../services/comment_service.dart';
 import '../services/user_service.dart';
 import '../services/auth_service.dart';
@@ -53,8 +53,9 @@ class _WindowsSourceReaderPage extends StatefulWidget {
 }
 
 class _WindowsSourceReaderPageState extends State<_WindowsSourceReaderPage> {
-  final WebViewController _controller = WebViewController();
+  final wvw.WebviewController _controller = wvw.WebviewController();
   String? _error;
+  bool _loading = true;
 
   @override
   void initState() {
@@ -65,10 +66,10 @@ class _WindowsSourceReaderPageState extends State<_WindowsSourceReaderPage> {
   Future<void> _initialize() async {
     try {
       await _controller.initialize();
-      await _controller.setPopupWindowPolicy(WebViewPopupWindowPolicy.deny);
+      await _controller.setPopupWindowPolicy(wvw.WebviewPopupWindowPolicy.deny);
       await _controller.setDefaultContextMenusEnabled(true);
       await _controller.loadUrl(widget.url.toString());
-      if (mounted) setState(() {});
+      if (mounted) setState(() => _loading = false);
     } catch (error) {
       if (mounted) setState(() => _error = error.toString());
     }
@@ -114,12 +115,146 @@ class _WindowsSourceReaderPageState extends State<_WindowsSourceReaderPage> {
                 ),
               ),
             )
-          : _controller.value.isInitialized
-          ? WebViewWidget(controller: _controller)
-          : const Center(child: CircularProgressIndicator()),
+          : _loading
+          ? const Center(child: CircularProgressIndicator())
+          : wvw.Webview(_controller),
     );
   }
 }
+
+class _MobileSourceReaderPage extends StatefulWidget {
+  final Uri url;
+
+  const _MobileSourceReaderPage({required this.url});
+
+  @override
+  State<_MobileSourceReaderPage> createState() => _MobileSourceReaderPageState();
+}
+
+class _MobileSourceReaderPageState extends State<_MobileSourceReaderPage> {
+  late final WebViewController _controller;
+  double _progress = 0;
+  bool _isLoading = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = WebViewController()
+      ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      ..setNavigationDelegate(
+        NavigationDelegate(
+          onPageStarted: (_) {
+            if (mounted) {
+              setState(() {
+                _isLoading = true;
+                _error = null;
+              });
+            }
+          },
+          onProgress: (progress) {
+            if (mounted) {
+              setState(() => _progress = progress / 100.0);
+            }
+          },
+          onPageFinished: (_) {
+            if (mounted) {
+              setState(() {
+                _isLoading = false;
+                _progress = 1.0;
+              });
+            }
+          },
+          onWebResourceError: (error) {
+            if (error.isForMainFrame == false) return;
+            if (mounted) {
+              setState(() {
+                _isLoading = false;
+                _error = error.description;
+              });
+            }
+          },
+        ),
+      )
+      ..loadRequest(widget.url);
+  }
+
+  Future<void> _openExternally() async {
+    await launchUrl(widget.url, mode: LaunchMode.externalApplication);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(
+          widget.url.host,
+          style: GoogleFonts.outfit(fontSize: 15, fontWeight: FontWeight.w600),
+        ),
+        backgroundColor: theme.colorScheme.surface,
+        foregroundColor: theme.colorScheme.onSurface,
+        elevation: 0,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.refresh_rounded),
+            onPressed: () {
+              setState(() {
+                _error = null;
+                _isLoading = true;
+                _progress = 0;
+              });
+              _controller.reload();
+            },
+          ),
+          IconButton(
+            icon: const Icon(Icons.open_in_browser_rounded),
+            onPressed: _openExternally,
+          ),
+        ],
+        bottom: _isLoading
+            ? PreferredSize(
+                preferredSize: const Size.fromHeight(3),
+                child: LinearProgressIndicator(
+                  value: _progress > 0 && _progress < 1 ? _progress : null,
+                  minHeight: 3,
+                ),
+              )
+            : null,
+      ),
+      body: _error != null
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.wifi_off_rounded,
+                      size: 48,
+                      color: theme.colorScheme.primary,
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      _error!,
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodyMedium,
+                    ),
+                    const SizedBox(height: 16),
+                    FilledButton.icon(
+                      onPressed: _openExternally,
+                      icon: const Icon(Icons.open_in_browser_rounded),
+                      label: Text(widget.url.host),
+                    ),
+                  ],
+                ),
+              ),
+            )
+          : WebViewWidget(controller: _controller),
+    );
+  }
+}
+
 
 class _SpeakingIndicatorState extends State<_SpeakingIndicator>
     with SingleTickerProviderStateMixin {
@@ -160,6 +295,8 @@ class _ArticleActionsSheet extends StatefulWidget {
   final VoidCallback onTranslate;
   final VoidCallback onAsk;
   final VoidCallback onReport;
+  final bool isLiked;
+  final bool isSaved;
 
   const _ArticleActionsSheet({
     required this.article,
@@ -169,6 +306,8 @@ class _ArticleActionsSheet extends StatefulWidget {
     required this.onTranslate,
     required this.onAsk,
     required this.onReport,
+    required this.isLiked,
+    required this.isSaved,
   });
 
   @override
@@ -263,8 +402,22 @@ class _ArticleActionsSheetState extends State<_ArticleActionsSheet> {
                     const SizedBox(height: 8),
                     const Divider(height: 1),
                     ..._actions.entries.map((entry) {
-                      final icon = entry.key;
                       final key = entry.value;
+                      IconData icon;
+                      switch (key) {
+                        case 'like':
+                          icon = widget.isLiked
+                              ? Icons.favorite_rounded
+                              : Icons.favorite_border_rounded;
+                          break;
+                        case 'save':
+                          icon = widget.isSaved
+                              ? Icons.bookmark_rounded
+                              : Icons.bookmark_border_rounded;
+                          break;
+                        default:
+                          icon = entry.key;
+                      }
                       final label = switch (key) {
                         'like' => l10n.translate('like'),
                         'share' => l10n.translate('share'),
@@ -365,7 +518,6 @@ class _NewsDetailPageState extends State<NewsDetailPage> {
         }
       });
     }
-    _enrichArticleIfNeeded().then((_) => _injectContextualParagraphImages());
     _loadKnowledge();
     _loadLikeState();
     _loadOfflineSavedState();
@@ -516,6 +668,8 @@ class _NewsDetailPageState extends State<NewsDetailPage> {
         onTranslate: _translateArticle,
         onAsk: _openAskThisNews,
         onReport: _reportArticle,
+        isLiked: _isLiked,
+        isSaved: _isSaved,
       ),
     );
   }
@@ -934,72 +1088,6 @@ class _NewsDetailPageState extends State<NewsDetailPage> {
     }
   }
 
-  /// Searches for contextual web images for key paragraphs and injects them
-  /// into the article content so they render inline and persist for future views.
-  Future<void> _injectContextualParagraphImages() async {
-    if (!mounted) return;
-    final baseContent = effectiveContent.trim();
-    if (baseContent.length < 200) return;
-    // Skip if content already has inline images.
-    if (RegExp(r'<img\s+src=', caseSensitive: false).hasMatch(baseContent)) {
-      return;
-    }
-
-    final cleanText = _stripHtmlTags(baseContent);
-    final paragraphs = _splitIntoParagraphs(cleanText);
-    if (paragraphs.length < 2) return;
-
-    // Pick up to 2 spaced paragraph indices to illustrate.
-    final targetIndices = <int>[0];
-    if (paragraphs.length >= 4) {
-      targetIndices.add(2);
-    }
-
-    final Map<int, String> injectedImages = {};
-    for (final idx in targetIndices) {
-      if (!mounted) return;
-      final p = paragraphs[idx].trim();
-      if (p.length < 30) continue;
-      final snippet = p.length > 45 ? p.substring(0, 45) : p;
-      final query = '${article.title} $snippet'.trim();
-      try {
-        final imgUrl = await MsnImageFetcher.fetchRandomImage(query)
-            .timeout(const Duration(seconds: 6));
-        if (imgUrl != null &&
-            imgUrl.isNotEmpty &&
-            imgUrl != article.imageUrl &&
-            !injectedImages.containsValue(imgUrl)) {
-          injectedImages[idx] = imgUrl;
-        }
-      } catch (_) {}
-    }
-
-    if (injectedImages.isEmpty || !mounted) return;
-
-    final buffer = StringBuffer();
-    for (int i = 0; i < paragraphs.length; i++) {
-      buffer.writeln(paragraphs[i]);
-      buffer.writeln();
-      if (injectedImages.containsKey(i)) {
-        buffer.writeln('<img src="${injectedImages[i]}">');
-        buffer.writeln();
-      }
-    }
-
-    final enriched = buffer.toString().trim();
-    if (mounted) {
-      setState(() {
-        _enrichedContent = enriched;
-      });
-    }
-    try {
-      await NewsDatabase.instance.saveCrawledArticles(
-        [article.copyWith(content: enriched)],
-        article.sourceUrl.isNotEmpty ? article.sourceUrl : article.url,
-      );
-    } catch (_) {}
-  }
-
   String _extractArticleContent(String html) {
     String cleaned = html;
     cleaned = cleaned.replaceAll(
@@ -1169,107 +1257,7 @@ class _NewsDetailPageState extends State<NewsDetailPage> {
     return _decodeHtml(withoutTags);
   }
 
-  String _decodeHtml(String text) {
-    if (text.isEmpty) return text;
-    try {
-      final buffer = StringBuffer();
-      for (int i = 0; i < text.length; i++) {
-        if (text[i] == '&') {
-          final semi = text.indexOf(';', i);
-          if (semi > i && semi - i < 10) {
-            final entity = text.substring(i, semi + 1);
-            if (entity.startsWith('&#x') || entity.startsWith('&#X')) {
-              final hex = entity.substring(3, entity.length - 1);
-              final code = int.tryParse(hex, radix: 16);
-              if (code != null) {
-                buffer.writeCharCode(code);
-                i = semi;
-                continue;
-              }
-            } else if (entity.startsWith('&#')) {
-              final num = entity.substring(2, entity.length - 1);
-              final code = int.tryParse(num);
-              if (code != null) {
-                buffer.writeCharCode(code);
-                i = semi;
-                continue;
-              }
-            } else {
-              final decoded = _namedEntity(entity);
-              if (decoded != null) {
-                buffer.write(decoded);
-                i = semi;
-                continue;
-              }
-            }
-          }
-        }
-        buffer.write(text[i]);
-      }
-      return buffer.toString();
-    } on Exception {
-      return text;
-    }
-  }
-
-  String? _namedEntity(String entity) {
-    switch (entity) {
-      case '&quot;':
-        return '"';
-      case '&apos;':
-        return "'";
-      case '&#34;':
-        return '"';
-      case '&#39;':
-        return "'";
-      case '&lt;':
-        return '<';
-      case '&gt;':
-        return '>';
-      case '&amp;':
-        return '&';
-      case '&nbsp;':
-        return ' ';
-      case '&thinsp;':
-        return ' ';
-      case '&ensp;':
-        return ' ';
-      case '&emsp;':
-        return ' ';
-      case '&mdash;':
-        return '—';
-      case '&ndash;':
-        return '–';
-      case '&hellip;':
-        return '…';
-      case '&bull;':
-        return '•';
-      case '&lsquo;':
-        return '\u2018';
-      case '&rsquo;':
-        return '\u2019';
-      case '&ldquo;':
-        return '\u201C';
-      case '&rdquo;':
-        return '\u201D';
-      case '&copy;':
-        return '©';
-      case '&reg;':
-        return '®';
-      case '&trade;':
-        return '™';
-      case '&euro;':
-        return '€';
-      case '&pound;':
-        return '£';
-      case '&yen;':
-        return '¥';
-      case '&deg;':
-        return '°';
-      default:
-        return null;
-    }
-  }
+  String _decodeHtml(String text) => NewsModel.decodeHtmlEntities(text);
 
   @override
   Widget build(BuildContext context) {
@@ -2801,14 +2789,33 @@ class _NewsDetailPageState extends State<NewsDetailPage> {
       },
       child: ClipRRect(
         borderRadius: BorderRadius.circular(12),
-        child: CachedNewsImage(
-          imageUrl: imgUrl,
-          fallbackImageUrl: NewsModel.getFallbackImage(article.category),
-          searchQuery: '${article.title}',
-          width: double.infinity,
-          fit: BoxFit.cover,
-          placeholder: _buildImagePlaceholder(article.category, size: 200),
-          errorWidget: _buildImagePlaceholder(article.category, size: 200),
+        child: Stack(
+          children: [
+            CachedNewsImage(
+              imageUrl: imgUrl,
+              fallbackImageUrl: NewsModel.getFallbackImage(article.category),
+              searchQuery: '${article.title}',
+              width: double.infinity,
+              fit: BoxFit.cover,
+              placeholder: _buildImagePlaceholder(article.category, size: 200),
+              errorWidget: _buildImagePlaceholder(article.category, size: 200),
+            ),
+            Positioned(
+              top: 10,
+              right: 10,
+              child: Container(
+                decoration: BoxDecoration(
+                  color: Colors.black54,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: const Icon(
+                  Icons.zoom_in,
+                  color: Colors.white,
+                  size: 20,
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -3494,44 +3501,25 @@ class _NewsDetailPageState extends State<NewsDetailPage> {
   }
 
   void _openSourceUrl(BuildContext context, String url) {
-    if (url.isEmpty) return;
-    final uri = Uri.tryParse(url);
+    final decodedUrl = NewsModel.decodeHtmlEntities(url).trim();
+    if (decodedUrl.isEmpty) return;
+    final uri = Uri.tryParse(decodedUrl);
     if (uri == null || !uri.hasScheme || uri.host.isEmpty) return;
 
-    // webview_flutter has no registered Windows implementation in this app.
-    // Opening externally avoids the platform-interface assertion while still
-    // giving desktop users direct access to the original article.
-    if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
-      if (Platform.isWindows) {
-        Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => _WindowsSourceReaderPage(url: uri)),
-        );
-      } else {
-        launchUrl(uri, mode: LaunchMode.externalApplication);
-      }
+    if (Platform.isWindows) {
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => _WindowsSourceReaderPage(url: uri)),
+      );
+      return;
+    }
+    if (Platform.isLinux || Platform.isMacOS) {
+      launchUrl(uri, mode: LaunchMode.externalApplication);
       return;
     }
     Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (_) => Scaffold(
-          appBar: AppBar(
-            title: Text(
-              Uri.tryParse(url)?.host ?? url,
-              style: GoogleFonts.outfit(fontSize: 15, fontWeight: FontWeight.w600),
-            ),
-            backgroundColor: Theme.of(context).colorScheme.surface,
-            foregroundColor: Theme.of(context).colorScheme.onSurface,
-            elevation: 0,
-          ),
-          body: WebViewWidget(
-            controller: WebViewController()
-              ..setJavaScriptMode(JavaScriptMode.unrestricted)
-              ..loadRequest(uri),
-          ),
-        ),
-      ),
+      MaterialPageRoute(builder: (_) => _MobileSourceReaderPage(url: uri)),
     );
   }
 

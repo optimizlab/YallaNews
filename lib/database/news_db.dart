@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite/sqflite.dart';
 import '../models/news_source.dart';
@@ -13,12 +14,43 @@ class NewsDatabase {
   static final NewsDatabase instance = NewsDatabase._privateConstructor();
 
   static Database? _db;
+  static Future<Database>? _initFuture;
   static bool _hasFts5 = true;
+  static const String _lastAppVersionKey = 'yn_last_app_version';
 
   Future<Database> get database async {
     if (_db != null) return _db!;
-    _db = await _initDatabase();
-    return _db!;
+    _initFuture ??= _initDatabase().then((db) {
+      _db = db;
+      return db;
+    }).whenComplete(() {
+      _initFuture = null;
+    });
+    return _initFuture!;
+  }
+
+  /// Deletes the local SQLite database (and its WAL/SHM/journal sidecars) when
+  /// the installed app version or build number changes, ensuring upgraded
+  /// schemas start cleanly without stale/incompatible tables.
+  Future<void> _resetDbIfAppUpdated(String dbPath) async {
+    try {
+      final info = await PackageInfo.fromPlatform();
+      final currentVersion = '${info.version}+${info.buildNumber}';
+      final prefs = await SharedPreferences.getInstance();
+      final lastVersion = prefs.getString(_lastAppVersionKey);
+
+      if (lastVersion != currentVersion) {
+        for (final suffix in ['', '-wal', '-shm', '-journal']) {
+          final file = File('$dbPath$suffix');
+          if (await file.exists()) {
+            await file.delete();
+          }
+        }
+        await prefs.setString(_lastAppVersionKey, currentVersion);
+      }
+    } catch (_) {
+      // Never block DB startup if PackageInfo/SharedPreferences fails.
+    }
   }
 
   Future<Database> _initDatabase() async {
@@ -27,6 +59,8 @@ class NewsDatabase {
     // "changing default factory" warning on every database open.
     final Directory docsDir = await getApplicationDocumentsDirectory();
     final String dbPath = p.join(docsDir.path, 'news_base_source.db');
+
+    await _resetDbIfAppUpdated(dbPath);
 
     // If file exists but is corrupt (< 100 bytes is not a valid SQLite DB),
     // delete it so we can recreate cleanly.
@@ -781,6 +815,13 @@ class NewsDatabase {
 
   static String? sourcesLoadError;
 
+  static int _normalizeTimestampMs(dynamic raw) {
+    final ts = raw is int ? raw : int.tryParse('$raw') ?? 0;
+    if (ts <= 0) return 0;
+    // Normalize legacy Unix-seconds timestamps (< 1e11) to milliseconds.
+    return ts < 100000000000 ? ts * 1000 : ts;
+  }
+
   Future<List<NewsSource>> getAllSources({bool syncApi = true}) async {
     final db = await database;
 
@@ -790,11 +831,15 @@ class NewsDatabase {
       try {
         final apiSources = await ServerApiService.getSources();
         if (apiSources.isNotEmpty) {
+          // ── Mirror the API exactly: clear local sources first, then insert ──
+          // This ensures only API sources exist locally (no stale/manual entries).
+          await db.delete('sources');
           final batch = db.batch();
           for (final s in apiSources) {
             batch.insert('sources', {
               'country': s['country'] ?? 'Morocco',
-              'country_code': s['country_code'] ?? s['countryCode'] ?? 'MA',
+              'country_code':
+                  s['country_code'] ?? s['countryCode'] ?? s['country'] ?? 'MA',
               'name': s['name'] ?? '',
               'url': s['url'] ?? '',
               'category': s['category'] ?? 'general_news',
@@ -803,8 +848,10 @@ class NewsDatabase {
                   ? (s['language'] as List).join(',')
                   : (s['language'] ?? 'ar').toString(),
               'rank': s['rank'] ?? 0,
-              'last_crawled': s['last_crawled'] ?? 0,
-            }, conflictAlgorithm: ConflictAlgorithm.replace);
+              'last_crawled': _normalizeTimestampMs(
+                s['lastCrawled'] ?? s['last_crawled'],
+              ),
+            });
           }
           await batch.commit(noResult: true);
         } else {
@@ -833,11 +880,14 @@ class NewsDatabase {
       try {
         final apiSources = await ServerApiService.getSources();
         if (apiSources.isNotEmpty) {
+          // ── Mirror the API exactly: clear local sources first ──
+          await db.delete('sources');
           final batch = db.batch();
           for (final s in apiSources) {
             batch.insert('sources', {
               'country': s['country'] ?? 'Morocco',
-              'country_code': s['country_code'] ?? s['countryCode'] ?? 'MA',
+              'country_code':
+                  s['country_code'] ?? s['countryCode'] ?? s['country'] ?? 'MA',
               'name': s['name'] ?? '',
               'url': s['url'] ?? '',
               'category': s['category'] ?? 'general_news',
@@ -846,7 +896,10 @@ class NewsDatabase {
                   ? (s['language'] as List).join(',')
                   : (s['language'] ?? 'ar').toString(),
               'rank': s['rank'] ?? 0,
-            }, conflictAlgorithm: ConflictAlgorithm.replace);
+              'last_crawled': _normalizeTimestampMs(
+                s['lastCrawled'] ?? s['last_crawled'],
+              ),
+            });
           }
           await batch.commit(noResult: true);
         } else if (page == 1) {
@@ -1043,45 +1096,51 @@ class NewsDatabase {
       '%كل الأخبار%',
     ];
 
+    final count = await getArticleCount();
+    if (count == 0) return 0;
+
     int totalRemoved = 0;
-    for (final pattern in invalidPatterns) {
-      final result = await db.delete(
+    await db.transaction((txn) async {
+      final conditions = <String>[
+        'length(content) < 100',
+        ...invalidPatterns.map((_) => 'title LIKE ? OR content LIKE ?'),
+      ];
+      final args = <Object?>[
+        for (final pattern in invalidPatterns) ...[pattern, pattern],
+      ];
+      totalRemoved += await txn.delete(
         'crawled_articles',
-        where: 'title LIKE ? OR content LIKE ?',
-        whereArgs: [pattern, pattern],
+        where: conditions.join(' OR '),
+        whereArgs: args,
       );
-      totalRemoved += result;
-    }
 
-    // Also remove articles with very short content
-    final shortContentResult = await db.delete(
-      'crawled_articles',
-      where: 'length(content) < ?',
-      whereArgs: [100],
-    );
-    totalRemoved += shortContentResult;
-
-    // Also remove articles with URL paths that look like categories (1-2 segments)
-    final categoryUrls = await db.query('crawled_articles');
-    int removedByUrl = 0;
-    for (final map in categoryUrls) {
-      final url = map['url'] as String;
-      final uri = Uri.tryParse(url);
-      if (uri != null) {
-        final pathSegments = uri.pathSegments
-            .where((s) => s.isNotEmpty)
-            .toList();
-        if (pathSegments.length <= 2) {
-          await db.delete(
-            'crawled_articles',
-            where: 'url = ?',
-            whereArgs: [url],
-          );
-          removedByUrl++;
+      // Only fetch the url column rather than loading full article bodies.
+      final categoryUrls = await txn.query(
+        'crawled_articles',
+        columns: ['url'],
+      );
+      final urlsToDelete = <String>[];
+      for (final map in categoryUrls) {
+        final url = map['url'] as String;
+        final uri = Uri.tryParse(url);
+        if (uri != null) {
+          final pathSegments = uri.pathSegments
+              .where((s) => s.isNotEmpty)
+              .toList();
+          if (pathSegments.length <= 2) {
+            urlsToDelete.add(url);
+          }
         }
       }
-    }
-    totalRemoved += removedByUrl;
+      if (urlsToDelete.isNotEmpty) {
+        final batch = txn.batch();
+        for (final url in urlsToDelete) {
+          batch.delete('crawled_articles', where: 'url = ?', whereArgs: [url]);
+        }
+        await batch.commit(noResult: true);
+        totalRemoved += urlsToDelete.length;
+      }
+    });
 
     return totalRemoved;
   }
@@ -1304,11 +1363,39 @@ class NewsDatabase {
     final db = await database;
     final result = await db.query(
       'crawled_articles',
+      columns: ['url'],
       where: 'url = ?',
       whereArgs: [url],
       limit: 1,
     );
     return result.isNotEmpty;
+  }
+
+  /// Batch-check which of [urls] already exist in `crawled_articles`.
+  Future<Set<String>> filterExistingArticleUrls(Iterable<String> urls) async {
+    final unique = urls.where((u) => u.isNotEmpty).toSet().toList();
+    if (unique.isEmpty) return <String>{};
+    final db = await database;
+    final existing = <String>{};
+    const chunkSize = 200;
+    for (int i = 0; i < unique.length; i += chunkSize) {
+      final chunk = unique.sublist(
+        i,
+        (i + chunkSize) > unique.length ? unique.length : i + chunkSize,
+      );
+      final placeholders = List.filled(chunk.length, '?').join(',');
+      final rows = await db.query(
+        'crawled_articles',
+        columns: ['url'],
+        where: 'url IN ($placeholders)',
+        whereArgs: chunk,
+      );
+      for (final row in rows) {
+        final u = row['url'] as String?;
+        if (u != null) existing.add(u);
+      }
+    }
+    return existing;
   }
 
   Future<void> clearAllArticles() async {
@@ -1329,40 +1416,76 @@ class NewsDatabase {
   /// Returns the timestamp of the most recent article crawled for this source.
   Future<DateTime?> getLastCrawlTime(String sourceUrl) async {
     final db = await database;
+    final normalized = sourceUrl.trim().toLowerCase().replaceAll(RegExp(r"/+$"), "");
+    final withSlash = "$normalized/";
 
     // First check the sources table's last_crawled column (source-level tracking)
     final sourceRes = await db.rawQuery(
-      'SELECT last_crawled as ts FROM sources WHERE url = ?',
-      [sourceUrl],
+      "SELECT last_crawled as ts FROM sources WHERE lower(url) = ? OR lower(url) = ? LIMIT 1",
+      [normalized, withSlash],
     );
     if (sourceRes.isNotEmpty) {
-      final ts = sourceRes.first['ts'] as int?;
-      if (ts != null && ts > 0) {
+      final ts = _normalizeTimestampMs(sourceRes.first["ts"]);
+      if (ts > 0) {
         return DateTime.fromMillisecondsSinceEpoch(ts);
       }
     }
 
     // Fallback: check the most recent article crawled_at for this source
     final res = await db.rawQuery(
-      'SELECT MAX(crawled_at) as ts FROM crawled_articles WHERE source_url = ?',
-      [sourceUrl],
+      "SELECT MAX(crawled_at) as ts FROM crawled_articles WHERE lower(source_url) = ? OR lower(source_url) = ?",
+      [normalized, withSlash],
     );
-    final ts = res.isNotEmpty ? res.first['ts'] as int? : null;
-    return (ts != null && ts > 0)
-        ? DateTime.fromMillisecondsSinceEpoch(ts)
-        : null;
+    final ts = res.isNotEmpty ? _normalizeTimestampMs(res.first["ts"]) : 0;
+    return ts > 0 ? DateTime.fromMillisecondsSinceEpoch(ts) : null;
   }
 
   /// Updates the source's last_crawled timestamp in the local database.
+  /// Normalizes the URL (strips trailing slash, lowercases host) so the match
+  /// is robust against minor formatting differences between stored and passed URLs.
+  /// Also ensures the last_crawled column exists (self-healing).
   Future<void> updateSourceLastCrawled(String sourceUrl, {int? timestamp}) async {
     final db = await database;
-    final ts = timestamp ?? DateTime.now().millisecondsSinceEpoch;
-    await db.update(
-      'sources',
-      {'last_crawled': ts},
-      where: 'url = ?',
-      whereArgs: [sourceUrl],
-    );
+
+    // Ensure column exists (self-healing for DBs created before v25 migration).
+    // Ignore "duplicate column name" errors — column already exists.
+    try {
+      await db.execute(
+        'ALTER TABLE sources ADD COLUMN last_crawled INTEGER NOT NULL DEFAULT 0',
+      );
+    } catch (_) {}
+
+    final ts = timestamp != null
+        ? _normalizeTimestampMs(timestamp)
+        : DateTime.now().millisecondsSinceEpoch;
+
+    // Normalize URL for matching: strip trailing slash, lowercase.
+    final normalized = sourceUrl.trim().toLowerCase().replaceAll(RegExp(r'/+$'), '');
+    final withSlash = normalized.endsWith('/') ? normalized : '$normalized/';
+    final withoutSlash = normalized.endsWith('/') ? normalized.substring(0, normalized.length - 1) : normalized;
+
+    int changed = 0;
+    try {
+      changed = await db.update(
+        'sources',
+        {'last_crawled': ts},
+        where: 'lower(url) = ? OR lower(url) = ? OR lower(url) = ?',
+        whereArgs: [normalized.toLowerCase(), withSlash.toLowerCase(), withoutSlash.toLowerCase()],
+      );
+    } catch (_) {}
+
+    // Fallback: also stamp crawled_articles for this source so getLastCrawlTime's
+    // fallback path finds a timestamp even if the sources-table update missed.
+    if (changed == 0) {
+      try {
+        await db.update(
+          'crawled_articles',
+          {'crawled_at': ts},
+          where: 'source_url = ? OR lower(source_url) = ? OR lower(source_url) = ?',
+          whereArgs: [sourceUrl, withSlash.toLowerCase(), withoutSlash.toLowerCase()],
+        );
+      } catch (_) {}
+    }
   }
 
   /// Compute a simple content fingerprint for deduplication:

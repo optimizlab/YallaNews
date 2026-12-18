@@ -21,20 +21,27 @@ class AuthService extends ChangeNotifier {
   bool get isGuest => _isGuest;
   UserProfile? get currentUser => _currentUser;
 
+  /// Instantly restore the session from local storage without any network calls.
+  Future<void> restoreLocalSession() async {
+    if (_isGuest) return;
+    final savedUser = await ServerApiService.getSavedUser();
+    final token = await ServerApiService.getToken();
+    if (token != null && token.isNotEmpty) {
+      _isLoggedIn = true;
+      if (savedUser != null) {
+        _currentUser = UserProfile.fromSnapshot(savedUser);
+      }
+      notifyListeners();
+    }
+  }
+
   /// Restore the session from persisted token/user on app start.
   /// Guests never call authentication APIs (check_auth, etc.).
   Future<void> init() async {
     // 1. Instantly restore saved session from local storage so UI never flickers disconnected
     if (!_isGuest) {
-      final savedUser = await ServerApiService.getSavedUser();
+      await restoreLocalSession();
       final token = await ServerApiService.getToken();
-      if (token != null && token.isNotEmpty) {
-        _isLoggedIn = true;
-        if (savedUser != null) {
-          _currentUser = UserProfile.fromSnapshot(savedUser);
-        }
-        notifyListeners();
-      }
 
       // 2. Validate session and sync latest profile with server
       final loggedIn = await ServerApiService.isLoggedIn();

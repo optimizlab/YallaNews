@@ -15,16 +15,18 @@ class WelcomePage extends StatefulWidget {
   State<WelcomePage> createState() => _WelcomePageState();
 }
 
-enum _WelcomeStep { language, location }
+enum _WelcomeStep { language, category, location }
 
 class _WelcomePageState extends State<WelcomePage> {
   _WelcomeStep _step = _WelcomeStep.language;
   bool _isLoading = false;
 
   String? _selectedLanguage;
+  Set<String> _selectedCategories = {};
   String? _selectedCountrySlug;
   CityEntry? _selectedCity;
   String _citySearch = '';
+  String _countrySearch = '';
 
   static const Map<String, String> _countryLocale = {
     'morocco': 'ar',
@@ -44,6 +46,13 @@ class _WelcomePageState extends State<WelcomePage> {
   };
 
   List<String> get _countrySlugs => CityRegistry.instance.countrySlugs..sort();
+
+  List<String> _filteredCountrySlugs(AppLocalizations l10n) {
+    final query = _countrySearch.toLowerCase();
+    return _countrySlugs.where((slug) =>
+        slug.toLowerCase().contains(query) ||
+        _countryName(slug, l10n).toLowerCase().contains(query)).toList();
+  }
 
   String _countryName(String slug, AppLocalizations l10n) {
     final translated = l10n.translate('country_$slug');
@@ -73,6 +82,8 @@ class _WelcomePageState extends State<WelcomePage> {
     switch (_step) {
       case _WelcomeStep.language:
         return _selectedLanguage != null;
+      case _WelcomeStep.category:
+        return _selectedLanguage != null && _selectedCategories.isNotEmpty;
       case _WelcomeStep.location:
         return _selectedLanguage != null &&
             _selectedCountrySlug != null &&
@@ -87,12 +98,19 @@ class _WelcomePageState extends State<WelcomePage> {
       if (mounted) _showAuthOptions();
       return;
     }
+    if (_step == _WelcomeStep.category) {
+      if (!_canProceed) return;
+      setState(() => _step = _WelcomeStep.location);
+      return;
+    }
     if (_selectedLanguage == null) return;
-    setState(() => _step = _WelcomeStep.location);
+    setState(() => _step = _WelcomeStep.category);
   }
 
   Future<void> _goBack() async {
     if (_step == _WelcomeStep.location) {
+      setState(() => _step = _WelcomeStep.category);
+    } else if (_step == _WelcomeStep.category) {
       setState(() => _step = _WelcomeStep.language);
     }
   }
@@ -290,12 +308,16 @@ class _WelcomePageState extends State<WelcomePage> {
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
       body: SafeArea(
-        child: SingleChildScrollView(
-          child: Column(
-            children: [
-              _buildStepContent(l10n, theme),
-              _buildBottomBar(l10n, theme),
-            ],
+        child: Center(
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                _buildStepContent(l10n, theme),
+                _buildBottomBar(l10n, theme),
+              ],
+            ),
           ),
         ),
       ),
@@ -306,6 +328,8 @@ class _WelcomePageState extends State<WelcomePage> {
     switch (_step) {
       case _WelcomeStep.language:
         return _buildLanguagePage(l10n, theme);
+      case _WelcomeStep.category:
+        return _buildCategoryPage(l10n, theme);
       case _WelcomeStep.location:
         return _buildLocationPage(l10n, theme);
     }
@@ -320,7 +344,7 @@ class _WelcomePageState extends State<WelcomePage> {
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (_step == _WelcomeStep.location) ...[
+              if (_step == _WelcomeStep.location || _step == _WelcomeStep.category) ...[
                 OutlinedButton(
                   onPressed: _isLoading ? null : _goBack,
                   style: OutlinedButton.styleFrom(
@@ -435,6 +459,87 @@ class _WelcomePageState extends State<WelcomePage> {
     );
   }
 
+  Widget _buildCategoryPage(AppLocalizations l10n, ThemeData theme) {
+    return Padding(
+      padding: const EdgeInsets.all(32.0),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Container(
+            width: 100,
+            height: 100,
+            decoration: BoxDecoration(
+              color: theme.colorScheme.primary.withOpacity(0.15),
+              borderRadius: BorderRadius.circular(24),
+            ),
+            child: const Icon(Icons.category_rounded,
+                size: 56, color: Color(0xFF1565C0)),
+          ),
+          const SizedBox(height: 32),
+          Text(
+            l10n.translate('welcomeCategoryTitle'),
+            textAlign: TextAlign.center,
+            style: GoogleFonts.outfit(
+                fontSize: 24,
+                fontWeight: FontWeight.w800,
+                color: theme.colorScheme.onSurface),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            l10n.translate('welcomeCategoryDesc'),
+            textAlign: TextAlign.center,
+            style: GoogleFonts.outfit(
+                fontSize: 15,
+                color: theme.colorScheme.onSurfaceVariant,
+                height: 1.6),
+          ),
+          const SizedBox(height: 32),
+          Wrap(
+            spacing: 12,
+            runSpacing: 12,
+            alignment: WrapAlignment.center,
+            children: [
+              for (final entry in [
+                {'id': 'sports', 'label': 'الرياضية'},
+                {'id': 'politics', 'label': 'السياسية'},
+                {'id': 'art', 'label': 'الفنية'},
+                {'id': 'social', 'label': 'الإجتماعية'},
+                {'id': 'arabic', 'label': 'العربية'},
+              ])
+                _buildCategoryChip(l10n, entry['id']!, entry['label']!, theme),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCategoryChip(AppLocalizations l10n, String id, String label,
+      ThemeData theme) {
+    final selected = _selectedCategories.contains(id);
+    return FilterChip(
+      label: Text(label,
+          style: GoogleFonts.outfit(
+              color: selected
+                  ? theme.colorScheme.onPrimary
+                  : theme.colorScheme.onSurfaceVariant,
+              fontWeight: FontWeight.w600)),
+      selected: selected,
+      onSelected: (_) {
+        setState(() {
+          if (selected) {
+            _selectedCategories.remove(id);
+          } else {
+            _selectedCategories.add(id);
+          }
+        });
+      },
+      selectedColor: theme.colorScheme.primary,
+      backgroundColor: theme.colorScheme.surfaceContainer,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+    );
+  }
+
   Widget _buildLocationPage(AppLocalizations l10n, ThemeData theme) {
     return Padding(
       padding: const EdgeInsets.all(24.0),
@@ -484,7 +589,25 @@ class _WelcomePageState extends State<WelcomePage> {
                 color: theme.colorScheme.onSurfaceVariant),
           ),
           const SizedBox(height: 8),
-          _buildCountryDropdown(l10n, theme),
+          TextField(
+            style: GoogleFonts.outfit(
+                fontSize: 15, color: theme.colorScheme.onSurface),
+            decoration: InputDecoration(
+              labelText: l10n.translate('searchCountry'),
+              hintText: l10n.translate('searchCountry'),
+              labelStyle: GoogleFonts.outfit(
+                  fontSize: 15, color: theme.colorScheme.onSurfaceVariant),
+              hintStyle: GoogleFonts.outfit(
+                  fontSize: 15, color: theme.colorScheme.onSurfaceVariant),
+              prefixIcon: const Icon(Icons.search_rounded),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+              filled: true,
+              fillColor: theme.colorScheme.surfaceContainer,
+            ),
+            onChanged: (val) => setState(() => _countrySearch = val),
+          ),
+          const SizedBox(height: 8),
+          _buildCountryDropdown(_filteredCountrySlugs(l10n), l10n, theme),
           const SizedBox(height: 24),
           Text(
             l10n.translate('onboardCity'),
@@ -518,7 +641,8 @@ class _WelcomePageState extends State<WelcomePage> {
     );
   }
 
-  Widget _buildCountryDropdown(AppLocalizations l10n, ThemeData theme) {
+  Widget _buildCountryDropdown(List<String> slugs, AppLocalizations l10n,
+      ThemeData theme) {
     return Container(
       decoration: BoxDecoration(
         color: theme.colorScheme.surfaceContainer,
@@ -531,7 +655,7 @@ class _WelcomePageState extends State<WelcomePage> {
           hint: Text(l10n.translate('onboardCountry'),
               style: GoogleFonts.outfit(
                   fontSize: 15, color: theme.colorScheme.onSurfaceVariant)),
-          items: _countrySlugs.map((slug) {
+          items: slugs.map((slug) {
             return DropdownMenuItem(
               value: slug,
               child: Text(_countryName(slug, l10n),
@@ -545,6 +669,7 @@ class _WelcomePageState extends State<WelcomePage> {
               _selectedCountrySlug = val;
               _selectedCity = null;
               _citySearch = '';
+              _countrySearch = '';
             });
           },
         ),

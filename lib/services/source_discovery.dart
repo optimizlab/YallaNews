@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:html/parser.dart' show parse;
 
+import 'news_uri_parser.dart';
 import 'publication_date_extractor.dart';
 
 /// A discovered article URL candidate with its publication date hint.
@@ -112,6 +113,7 @@ class SourceDiscovery {
       final link = linkMatch?.group(1)?.trim() ?? '';
       if (link.isEmpty || !link.startsWith('http')) continue;
       final uri = base.resolve(link);
+      if (!NewsUriParser.isSameSourceDomain(sourceUrl, uri.toString())) continue;
       final titleMatch = RegExp(
         r'<title[^>]*>(?:\s*<!\[CDATA\[)?(.*?)(?:\]\]>)?\s*</title>',
         caseSensitive: false,
@@ -157,6 +159,7 @@ class SourceDiscovery {
       final link = (linkEl?.attributes['href'] ?? linkEl?.text ?? '').trim();
       if (link.isEmpty) continue;
       final uri = base.resolve(link);
+      if (!NewsUriParser.isSameSourceDomain(sourceUrl, uri.toString())) continue;
       final title = item.querySelector('title')?.text.trim();
       final pubDate = item.querySelector('pubDate') ?? item.querySelector('published');
       final pubText = pubDate?.text.trim();
@@ -193,6 +196,7 @@ class SourceDiscovery {
       final loc = el.querySelector('loc')?.text.trim();
       if (loc == null || loc.isEmpty) continue;
       final uri = base.resolve(loc);
+      if (!NewsUriParser.isSameSourceDomain(sourceUrl, uri.toString())) continue;
       final pubDate = el.querySelector('news\\:publication_date') ??
           el.querySelector('publication_date') ??
           el.querySelector('lastmod');
@@ -224,9 +228,8 @@ class SourceDiscovery {
           href.startsWith('mailto:') ||
           href.startsWith('tel:')) continue;
       final uri = base.resolve(href);
-      final host = _host(uri.toString());
-      // Same-domain only.
-      if (host.isNotEmpty && host != baseHost) continue;
+      // Same-domain only (strictly matching source base domain).
+      if (!NewsUriParser.isSameSourceDomain(sourceUrl, uri.toString())) continue;
       final key = uri.toString();
       if (seen.contains(key)) continue;
       seen.add(key);

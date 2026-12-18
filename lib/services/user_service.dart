@@ -143,4 +143,15 @@ class UserService {
   static Future<void> unsaveArticle(String articleId) async {
     await ServerApiService.postJson('saves/unsave.php', {'articleId': articleId});
   }
+
+  /// Update the authenticated user's password.
+  static Future<Map<String, dynamic>> updatePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    return await ServerApiService.changePassword(
+      currentPassword: currentPassword,
+      newPassword: newPassword,
+    );
+  }
 }

@@ -579,7 +579,7 @@ Future<List<String>> _discoverRssArticles(String sourceUrl, int maxUrls) async {
         if (link.isEmpty) continue;
         final uri = Uri.tryParse(link);
         if (uri == null || uri.host.isEmpty) continue;
-        if (uri.host != base.host && !uri.host.endsWith('.${base.host}'))
+        if (!NewsUriParser.isSameSourceDomain(sourceUrl, uri.toString()))
           continue;
         if (NewsUriParser.isValidArticleUrl(uri.toString()))
           found.add(uri.toString());
@@ -593,47 +593,7 @@ Future<List<String>> _discoverRssArticles(String sourceUrl, int maxUrls) async {
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 String _decodeHtmlIsolate(String text) {
-  if (text.isEmpty) return text;
-  text = text.replaceAll('&quot;', '"');
-  text = text.replaceAll('&#34;', '"');
-  text = text.replaceAll('&apos;', "'");
-  text = text.replaceAll('&#039;', "'");
-  text = text.replaceAll('&lt;', '<');
-  text = text.replaceAll('&gt;', '>');
-  text = text.replaceAll('&nbsp;', ' ');
-  text = text.replaceAll('&thinsp;', ' ');
-  text = text.replaceAll('&ensp;', ' ');
-  text = text.replaceAll('&emsp;', ' ');
-  text = text.replaceAll('&mdash;', '—');
-  text = text.replaceAll('&ndash;', '–');
-  text = text.replaceAll('&hellip;', '…');
-  text = text.replaceAll('&bull;', '•');
-  text = text.replaceAll('&lsquo;', '\u2018');
-  text = text.replaceAll('&rsquo;', '\u2019');
-  text = text.replaceAll('&ldquo;', '\u201C');
-  text = text.replaceAll('&rdquo;', '\u201D');
-  text = text.replaceAll('&copy;', '©');
-  text = text.replaceAll('&reg;', '®');
-  text = text.replaceAll('&trade;', '™');
-  text = text.replaceAll('&euro;', '€');
-  text = text.replaceAll('&pound;', '£');
-  text = text.replaceAll('&yen;', '¥');
-  text = text.replaceAll('&deg;', '°');
-  text = text.replaceAllMapped(RegExp(r'&#x([0-9A-Fa-f]+);'), (m) {
-    try {
-      return String.fromCharCode(int.parse(m.group(1)!, radix: 16));
-    } catch (_) {
-      return '';
-    }
-  });
-  text = text.replaceAllMapped(RegExp(r'&#(\d+);'), (m) {
-    try {
-      return String.fromCharCode(int.parse(m.group(1)!));
-    } catch (_) {
-      return '';
-    }
-  });
-  return text;
+  return NewsModel.decodeHtmlEntities(text);
 }
 
 String _stripHtmlTags(String text) {
@@ -897,6 +857,150 @@ class BackgroundCrawlerService {
   final List<NewsModel> _pendingServerPushes = <NewsModel>[];
   bool _isFlushingServerPushes = false;
 
+  // Pending server crawl-time updates: stored locally when the server endpoint
+  // fails (e.g. last_crawled column not updated by PHP), retried on each crawl.
+  final List<Map<String, dynamic>> _pendingCrawlTimeUpdates = <Map<String, dynamic>>[];
+  bool _isFlushingCrawlTimeUpdates = false;
+
+  static const int _defaultSourceCooldownMs = 20 * 60 * 1000;
+  final Set<String> _inFlightSourceUrls = <String>{};
+
+  static String _normalizeSourceKey(String url) =>
+      url.trim().toLowerCase().replaceAll(RegExp(r'/+$'), '');
+
+  /// Acquires both an in-process lock and a server-side distributed lease
+  /// (`yn_sources.crawl_locked_by` / `crawl_locked_until`) so no two devices or
+  /// running app instances crawl [source] at the same time, and recently-crawled
+  /// sources are not redundantly re-crawled.
+  Future<bool> acquireSourceCrawlLock(
+    NewsSource source, {
+    int cooldownMs = _defaultSourceCooldownMs,
+    int leaseMs = 120000,
+    YallaEngineService? engineService,
+  }) async {
+    final key = _normalizeSourceKey(source.url);
+    if (key.isEmpty || _inFlightSourceUrls.contains(key)) {
+      engineService?.addLog(
+        '[LOCK] ${source.name} (${source.url}): already crawling in this app, skipping.',
+      );
+      return false;
+    }
+
+    try {
+      final resp = await ServerApiService.claimSourceCrawl(
+        source.url,
+        id: source.id,
+        leaseMs: leaseMs,
+        cooldownMs: cooldownMs,
+      ).timeout(const Duration(seconds: 8));
+
+      if (resp['claimed'] == true) {
+        _inFlightSourceUrls.add(key);
+        debugPrint('[LOCK] Claimed server crawl lock for ${source.url}');
+        return true;
+      }
+
+      final reason = '${resp['reason'] ?? 'not_claimed'}';
+      if (reason == 'not_found') {
+        // Custom/local-only source not yet in yn_sources: guard locally.
+        _inFlightSourceUrls.add(key);
+        return true;
+      }
+
+      if (reason == 'recently_crawled' && resp['last_crawled'] != null) {
+        final serverTs = int.tryParse('${resp['last_crawled']}') ?? 0;
+        if (serverTs > 0) {
+          try {
+            await NewsDatabase.instance
+                .updateSourceLastCrawled(source.url, timestamp: serverTs);
+          } catch (_) {}
+        }
+      }
+
+      debugPrint('[LOCK] ${source.name} (${source.url}): skipped ($reason).');
+      engineService?.addLog(
+        '[LOCK] ${source.name} (${source.url}): skipped ($reason).',
+      );
+      return false;
+    } catch (e) {
+      // Fail closed when distributed lock verification fails so two devices
+      // never crawl the same source concurrently.
+      debugPrint('[LOCK] ${source.name} (${source.url}): unable to claim server lock ($e), skipping.');
+      engineService?.addLog(
+        '[LOCK] ${source.name} (${source.url}): unable to claim server lock ($e), skipping.',
+      );
+      return false;
+    }
+  }
+
+  /// Releases the in-process and server-side crawl lock for [source].
+  /// When [crawled] is true, updates `last_crawled` (in milliseconds) on both
+  /// the server (`yn_sources.last_crawled`) and the local SQLite database.
+  Future<void> completeSourceCrawlLock(
+    NewsSource source, {
+    required bool crawled,
+    YallaEngineService? engineService,
+  }) async {
+    final key = _normalizeSourceKey(source.url);
+    _inFlightSourceUrls.remove(key);
+
+    if (!crawled) {
+      try {
+        await ServerApiService.releaseSourceCrawl(
+          source.url,
+          id: source.id,
+        ).timeout(const Duration(seconds: 8));
+      } catch (_) {}
+      return;
+    }
+
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+    try {
+      await NewsDatabase.instance
+          .updateSourceLastCrawled(source.url, timestamp: nowMs);
+      engineService?.addLog(
+        '[SILENT CRAWLER] √ local crawl time updated for ${source.name}',
+      );
+    } catch (_) {}
+
+    int attempt = 0;
+    bool serverUpdated = false;
+    while (attempt < 3 && !serverUpdated) {
+      attempt++;
+      try {
+        final resp = await ServerApiService.updateSourceCrawlTime(
+          source.url,
+          id: source.id,
+          lastCrawled: nowMs,
+        ).timeout(const Duration(seconds: 12));
+        final affected = int.tryParse('${resp['affected'] ?? 0}') ?? 0;
+        serverUpdated = resp['success'] == true && affected > 0;
+        if (serverUpdated) {
+          debugPrint(
+              '[SERVER-CRAWL-TIME] OK: ${source.url} affected=$affected (attempt $attempt)');
+          engineService?.addLog(
+            '[SILENT CRAWLER] √ server crawl time updated for ${source.name}',
+          );
+        } else {
+          debugPrint(
+              '[SERVER-CRAWL-TIME] NO MATCH: ${source.url} affected=$affected (attempt $attempt)');
+        }
+      } catch (e) {
+        engineService?.addLog(
+          '[SILENT CRAWLER] X server crawl time update failed attempt $attempt for ${source.name}: $e',
+        );
+        if (attempt < 3) await Future.delayed(const Duration(seconds: 2));
+      }
+    }
+
+    if (!serverUpdated) {
+      _enqueueCrawlTimeUpdate(source.id, source.url, nowMs);
+      engineService?.addLog(
+        '[SILENT CRAWLER] ⚠ server crawl time NOT updated for ${source.name} after 3 attempts — queued for retry',
+      );
+    }
+  }
+
   void _enqueueServerPush(NewsModel article, YallaEngineService engineService) {
     if (_pendingServerPushes.any((a) => a.url == article.url)) return;
     _pendingServerPushes.add(article);
@@ -940,6 +1044,70 @@ class BackgroundCrawlerService {
       }
     } finally {
       _isFlushingServerPushes = false;
+    }
+  }
+
+  /// Enqueues a server crawl-time update for a source URL. Retried automatically
+  /// when the server endpoint (update_crawl_time.php) is unavailable or returns
+  /// an error, so last_crawled is not stuck at NULL on the server.
+  void _enqueueCrawlTimeUpdate(int sourceId, String sourceUrl, int timestamp) {
+    if (_pendingCrawlTimeUpdates.any((e) => e['url'] == sourceUrl)) return;
+    _pendingCrawlTimeUpdates.add({
+      'id': sourceId,
+      'url': sourceUrl,
+      'last_crawled': timestamp,
+    });
+    if (!_isFlushingCrawlTimeUpdates) {
+      unawaited(_flushCrawlTimeUpdates());
+    }
+  }
+
+  Future<void> _flushCrawlTimeUpdates() async {
+    if (_isFlushingCrawlTimeUpdates) return;
+    _isFlushingCrawlTimeUpdates = true;
+    try {
+      while (_pendingCrawlTimeUpdates.isNotEmpty) {
+        final entry = _pendingCrawlTimeUpdates.removeAt(0);
+        final id = entry['id'] as int;
+        final url = entry['url'] as String;
+        final ts = entry['last_crawled'] as int;
+        bool ok = false;
+        for (int attempt = 1; attempt <= 2; attempt++) {
+          try {
+            final resp =
+                await ServerApiService.updateSourceCrawlTime(
+                  url,
+                  id: id,
+                  lastCrawled: ts,
+                )
+                .timeout(const Duration(seconds: 12));
+            final affected = int.tryParse('${resp['affected'] ?? 0}') ?? 0;
+            final matchedBy = resp['matched_by'] ?? 'unknown';
+            ok = resp['success'] == true && affected > 0;
+            if (ok) {
+              debugPrint(
+                  '[SERVER-CRAWL-TIME] OK: $url affected=$affected matchedBy=$matchedBy');
+              break;
+            }
+          } catch (e) {
+            if (attempt < 2) {
+              await Future.delayed(Duration(seconds: attempt * 2));
+            }
+          }
+        }
+        if (!ok) {
+          // Keep in queue for next crawl cycle by re-adding (skip if already gone).
+          if (!_pendingCrawlTimeUpdates.any((e) => e['url'] == url)) {
+            _pendingCrawlTimeUpdates.add({
+              'id': id,
+              'url': url,
+              'last_crawled': ts,
+            });
+          }
+        }
+      }
+    } finally {
+      _isFlushingCrawlTimeUpdates = false;
     }
   }
 
@@ -1095,19 +1263,36 @@ class BackgroundCrawlerService {
       _registerSourceSchedules(db, appLanguage, appCountry);
 
       final allLocalSources = await db.getAllSources(syncApi: true);
-      final sourcesToUse = NewsSource.selectForPreferences(
+      final preferredSources = NewsSource.selectForPreferences(
         allLocalSources,
         language: appLanguage,
         countryCode: appCountry,
       );
-      final selected = throttle < sourcesToUse.length
-          ? sourcesToUse.take(throttle).toList()
-          : List<NewsSource>.from(sourcesToUse);
 
-      if (selected.isEmpty) {
+      // Build candidate pool strictly from preferredSources (matching user's
+      // language & country preferences) — never fall back to allLocalSources
+      // of other languages.
+      final seenPoolKeys = <String>{};
+      final candidatePool = <NewsSource>[];
+      for (final s in preferredSources) {
+        if (!NewsUriParser.isValidSourceUrl(s.url)) {
+          if (kDebugMode) {
+            debugPrint(
+                '[SILENT CRAWLER] Skipped invalid source URL: "${s.name}" (${s.url})');
+          }
+          continue;
+        }
+        final key = _normalizeSourceKey(s.url);
+        if (seenPoolKeys.add(key)) {
+          candidatePool.add(s);
+        }
+      }
+
+      if (candidatePool.isEmpty) {
         debugPrint('[SILENT CRAWLER] no sources available');
         engineService.addLog('[SILENT CRAWLER] No sources available.');
         _isRunning = false;
+        _stateStreamController.add(const CrawlerState(running: false));
         onComplete?.call();
         return;
       }
@@ -1135,32 +1320,55 @@ class BackgroundCrawlerService {
         'pause=${limits.pauseBetweenArticles.inMilliseconds}ms',
       );
 
-      if (selected.isEmpty) {
-        engineService.addLog('[SILENT CRAWLER] No sources to crawl.');
+      // Order sources by oldest/never-crawled first and exclude sources
+      // already crawled within the cooldown window so we never get stuck
+      // re-queuing the same recently-crawled sources.
+      final nowMs = DateTime.now().millisecondsSinceEpoch;
+      final preferredKeys =
+          preferredSources.map((s) => _normalizeSourceKey(s.url)).toSet();
+      final lastCrawlMap = <String, int>{};
+      final dueSources = <NewsSource>[];
+      for (final s in candidatePool) {
+        final localLast = await db.getLastCrawlTime(s.url);
+        final localMs = localLast?.millisecondsSinceEpoch ?? 0;
+        final apiMs = s.lastCrawled > 0 && s.lastCrawled < 100000000000
+            ? s.lastCrawled * 1000
+            : s.lastCrawled;
+        final effectiveMs = max(localMs, apiMs);
+        lastCrawlMap[s.url] = effectiveMs;
+        if (effectiveMs == 0 || (nowMs - effectiveMs) >= _defaultSourceCooldownMs) {
+          dueSources.add(s);
+        }
+      }
+
+      dueSources.sort((a, b) {
+        final aPref = preferredKeys.contains(_normalizeSourceKey(a.url)) ? 0 : 1;
+        final bPref = preferredKeys.contains(_normalizeSourceKey(b.url)) ? 0 : 1;
+        if (aPref != bPref) return aPref.compareTo(bPref);
+        final la = lastCrawlMap[a.url] ?? 0;
+        final lb = lastCrawlMap[b.url] ?? 0;
+        if (la == 0 && lb != 0) return -1;
+        if (lb == 0 && la != 0) return 1;
+        final cmp = la.compareTo(lb);
+        if (cmp != 0) return cmp;
+        return b.rank.compareTo(a.rank);
+      });
+
+      // When memory & internet allow, crawl all due sources for the user's
+      // language & country; on small-memory platforms keep the conservative cap.
+      final sourcesLimit = smallMemory
+          ? max(throttle, limits.sourcesToCrawl)
+          : dueSources.length;
+      final limitedSources = dueSources.take(sourcesLimit).toList();
+      if (limitedSources.isEmpty) {
+        debugPrint('[SILENT CRAWLER] all ${candidatePool.length} sources are within cooldown');
+        engineService.addLog(
+            '[SILENT CRAWLER] All ${candidatePool.length} sources were recently crawled; nothing due.');
         _isRunning = false;
         _stateStreamController.add(const CrawlerState(running: false));
         onComplete?.call();
         return;
       }
-
-      // Order sources by oldest/never-crawled first so we always prioritize
-      // sources that haven't been crawled recently.
-      final lastCrawlMap = <String, DateTime?>{};
-      for (final s in selected) {
-        lastCrawlMap[s.url] = await db.getLastCrawlTime(s.url);
-      }
-      selected.sort((a, b) {
-        final la = lastCrawlMap[a.url];
-        final lb = lastCrawlMap[b.url];
-        if (la == null && lb == null) return 0;
-        if (la == null) return -1;
-        if (lb == null) return 1;
-        return la.compareTo(lb);
-      });
-      final sourcesLimit = max(3, limits.sourcesToCrawl);
-      final limitedSources = selected
-          .take(sourcesLimit)
-          .toList();
       final sourceUris = limitedSources.map((s) => '${s.name} (${s.url})').join(', ');
       debugPrint(
         '[SILENT CRAWLER] queued=${limitedSources.length} maxUrls=$maxUrls activeUris=[$sourceUris]',
@@ -1198,10 +1406,21 @@ class BackgroundCrawlerService {
           continue;
         }
 
+        final claimed = await acquireSourceCrawlLock(
+          source,
+          cooldownMs: _defaultSourceCooldownMs,
+          engineService: engineService,
+        );
+        if (!claimed) {
+          onProgress?.call();
+          continue;
+        }
+
         engineService.addLog(
           '[SILENT CRAWLER] [${i + 1}/${limitedSources.length}] Active Source: ${source.name} | URI: ${source.url}',
         );
 
+        bool didCrawl = false;
         try {
           final crawlDeadline = DateTime.now()
               .add(const Duration(seconds: 45));
@@ -1214,21 +1433,12 @@ class BackgroundCrawlerService {
             pauseBetweenArticles: pauseBetweenArticles,
             deadline: crawlDeadline,
           ).timeout(const Duration(seconds: 55));
+          didCrawl = true;
           debugPrint('[CRAWL] _crawlSourceInBackground done for ${source.url} quality=$quality');
           debugPrint(
             '[SILENT CRAWLER] source result=${source.url} quality=$quality',
           );
           onProgress?.call();
-          try {
-            await ServerApiService.updateSourceCrawlTime(source.url);
-          } catch (e) {
-            engineService.addLog(
-              '[SILENT CRAWLER] X update crawl time failed for ${source.name}: $e',
-            );
-          }
-          try {
-            await db.updateSourceLastCrawled(source.url);
-          } catch (_) {}
           try {
             await ServerApiService.updateSourceScore(source.url, quality ?? 0.0);
           } catch (e) {
@@ -1241,12 +1451,19 @@ class BackgroundCrawlerService {
         } catch (e) {
           _sourceScheduler.markError(source.url);
           engineService.addLog('[SILENT CRAWLER] X ${source.name} failed: $e');
+        } finally {
+          await completeSourceCrawlLock(
+            source,
+            crawled: didCrawl,
+            engineService: engineService,
+          );
         }
 
         await Future.delayed(pauseBetweenSources);
       }
 
       await _flushServerPushQueue(engineService);
+      await _flushCrawlTimeUpdates();
       engineService.addLog('[SILENT CRAWLER] Background crawl complete! Total articles emitted: $_totalArticlesEmitted');
     } catch (e) {
       engineService.addLog('[SILENT CRAWLER] Fatal error: $e');
@@ -1481,17 +1698,31 @@ class BackgroundCrawlerService {
     );
     if (_crawlerSendPort == null) return null;
     final db = NewsDatabase.instance;
+    final appLanguage = NewsBrainService.normalizeLanguageCode(
+      AppSettings.instance.locale?.languageCode ?? 'ar',
+    );
     final crawlLanguage = _resolveCrawlerLanguage(
       source.language,
-      AppSettings.instance.locale?.languageCode ?? 'ar',
+      appLanguage,
     );
 
     // ── Discovery: RSS → sitemap → category → homepage → WebView ──
-    final discovery = SourceDiscovery();
+    // Isolate candidate queue per source so leftover candidates from a
+    // previous source never leak into the next source.
+    _candidateQueue.clear();
+
+    // Run discovery in a background isolate so HTML/XML parsing never blocks UI.
     final discovered = <DiscoveredUrl>[];
     try {
+      final sourceUrl = source.url;
       discovered.addAll(await Future.any([
-        discovery.discover(source.url, maxUrls: maxUrls, deadline: deadline),
+        Isolate.run(
+          () => SourceDiscovery().discover(
+            sourceUrl,
+            maxUrls: maxUrls,
+            deadline: deadline,
+          ),
+        ),
         Future.delayed(const Duration(seconds: 20), () => <DiscoveredUrl>[]),
       ]).timeout(const Duration(seconds: 25)));
     } catch (e) {
@@ -1531,6 +1762,11 @@ class BackgroundCrawlerService {
       }
     }
 
+    // Strictly filter discovered URLs to the source's own base domain.
+    discovered.removeWhere(
+      (d) => !NewsUriParser.isSameSourceDomain(source.url, d.url),
+    );
+
     if (discovered.isEmpty) {
       engineService.addLog(
         '[DISCOVERY] No article URLs found for ${source.url}, skipping source.',
@@ -1564,13 +1800,14 @@ class BackgroundCrawlerService {
     int queued = 0;
     final normalizedSourceUrl = source.url.trim().replaceAll(RegExp(r'/+$'), '');
     final seen = <String>{normalizedSourceUrl};
+    final existingUrls = await db.filterExistingArticleUrls(
+      candidates.map((c) => c.url),
+    );
     for (final c in candidates) {
       final normalizedCandidateUrl = c.url.trim().replaceAll(RegExp(r'/+$'), '');
       if (normalizedCandidateUrl.isEmpty || seen.contains(normalizedCandidateUrl)) continue;
       seen.add(normalizedCandidateUrl);
-      final db = NewsDatabase.instance;
-      final already = await db.articleUrlExists(c.url);
-      if (already) continue;
+      if (existingUrls.contains(c.url)) continue;
       if (_candidateQueue.add(c)) queued++;
     }
 
@@ -1602,6 +1839,10 @@ class BackgroundCrawlerService {
       }
       final candidate = _candidateQueue.pop();
       if (candidate == null) break;
+      if (!NewsUriParser.isSameSourceDomain(source.url, candidate.url)) {
+        _candidateQueue.done(candidate, status: CrawlStatus.skipped);
+        continue;
+      }
       if (processed.contains(candidate.url)) continue;
       processed.add(candidate.url);
 
@@ -1622,7 +1863,10 @@ class BackgroundCrawlerService {
       if (!kIsWeb && NewsBrainService.instance.isAvailable) {
         try {
           final brainArticle = await NewsBrainService.instance
-              .extractArticleUrl(candidate.url);
+              .extractArticleUrl(
+                candidate.url,
+                expectedLanguage: appLanguage,
+              );
           if (brainArticle != null) {
             article = brainArticle.toNewsModel();
             usedNewsBrain = true;
@@ -1668,7 +1912,19 @@ class BackgroundCrawlerService {
         article = NewsModel.fromJson(result, candidate.url);
       }
 
+      final titleCleaning = NewsBrainService.instance.cleanTitle(
+        article.title,
+        sourceName: article.sourceName.isEmpty ? source.name : article.sourceName,
+        sourceUrl: article.sourceUrl.isEmpty ? source.url : article.sourceUrl,
+      );
+      if (titleCleaning.cleaningApplied) {
+        engineService.addLog(
+          '[TITLE CLEANER] Removed attribution "${titleCleaning.attributionText}" (${titleCleaning.confidence.name}): "${titleCleaning.cleanedTitle}"',
+        );
+      }
+
       var currentArticle = article.copyWith(
+        title: titleCleaning.cleanedTitle,
         sourceName: article.sourceName.isEmpty ? source.name : article.sourceName,
         sourceUrl: article.sourceUrl.isEmpty ? source.url : article.sourceUrl,
         language: article.language.isEmpty
@@ -1720,6 +1976,24 @@ class BackgroundCrawlerService {
       if (!_isValidCrawledNews(currentArticle)) {
         debugPrint('[CRAWL-REJECT] invalid: ${candidate.url} title="${currentArticle.title}" contentLen=${currentArticle.content.length}');
         engineService.addLog('[VALIDATION] Skipped invalid article: ${candidate.url}');
+        failureCount++;
+        _candidateQueue.done(candidate, status: CrawlStatus.skipped);
+        continue;
+      }
+
+      if (!NewsBrainService.instance.isArticleInLanguage(
+        title: currentArticle.title,
+        content: currentArticle.content,
+        summary: currentArticle.summary,
+        expectedLanguage: appLanguage,
+      )) {
+        final detectedLang = NewsBrainService.detectTextLanguage(
+          '${currentArticle.title} ${currentArticle.summary} ${currentArticle.content}',
+        );
+        debugPrint('[CRAWL-REJECT] language mismatch: ${candidate.url} detected=$detectedLang expected=$appLanguage');
+        engineService.addLog(
+          '[NEWSBRAIN] Rejected non-$appLanguage article (detected=$detectedLang): ${candidate.url}',
+        );
         failureCount++;
         _candidateQueue.done(candidate, status: CrawlStatus.skipped);
         continue;
@@ -1791,20 +2065,6 @@ class BackgroundCrawlerService {
       '[CRAWL PASS 3] Complete. Success: $successCount, Failures: $failureCount, Quality: ${quality.toStringAsFixed(2)}, Queue remaining: ${_candidateQueue.length}.',
     );
 
-    // Always record the crawl time on the server and local DB so the scheduler
-    // can gate re-crawls (>=20 min). Posting here (inside article extraction)
-    // guarantees the timestamp is updated even if the caller path changes.
-    try {
-      await ServerApiService.updateSourceCrawlTime(source.url);
-    } catch (e) {
-      engineService.addLog(
-        '[SILENT CRAWLER] X update crawl time failed for ${source.name}: $e',
-      );
-    }
-    try {
-      await db.updateSourceLastCrawled(source.url);
-    } catch (_) {}
-
     return quality;
   }
 
@@ -1817,7 +2077,7 @@ class BackgroundCrawlerService {
     List<String>? validCategoryIds,
   }) async {
     final gemma = GemmaService.instance;
-    if (gemma.isAvailable) {
+    if (gemma.isAvailable && gemma.modelLoaded) {
       try {
         final result = await gemma.classifyArticle(
           title: title ?? '',
@@ -1937,7 +2197,7 @@ class BackgroundCrawlerService {
         allSources,
         language: appLanguage,
         countryCode: appCountry,
-      );
+      ).where((s) => NewsUriParser.isValidSourceUrl(s.url)).toList();
       final sourcesToCrawl = topSources.take(await _topSourcesCount).toList();
 
       sourcesToCrawl.shuffle(Random());
@@ -1976,10 +2236,20 @@ class BackgroundCrawlerService {
 
       for (int i = 0; i < sourcesToCrawl.length; i++) {
         final source = sourcesToCrawl[i];
+        final claimed = await acquireSourceCrawlLock(
+          source,
+          cooldownMs: 0,
+          engineService: engineService,
+        );
+        if (!claimed) {
+          onProgress?.call();
+          continue;
+        }
         engineService.addLog(
           '[SILENT CRAWLER] [${i + 1}/${sourcesToCrawl.length}] Refreshing: ${source.name}',
         );
 
+        bool didCrawl = false;
         try {
           await _crawlSourceInBackground(
             source,
@@ -1988,18 +2258,18 @@ class BackgroundCrawlerService {
             perSourceLimit: limits.perSourceLimit,
             pauseBetweenArticles: limits.pauseBetweenArticles,
           );
+          didCrawl = true;
           onProgress?.call();
-          try {
-            await ServerApiService.updateSourceCrawlTime(source.url);
-          } catch (e) {
-            engineService.addLog(
-              '[SILENT CRAWLER] X update crawl time failed for ${source.name}: $e',
-            );
-          }
           _sourceScheduler.markSuccess(source.url);
         } catch (e) {
           _sourceScheduler.markError(source.url);
           engineService.addLog('[SILENT CRAWLER] X ${source.name} failed: $e');
+        } finally {
+          await completeSourceCrawlLock(
+            source,
+            crawled: didCrawl,
+            engineService: engineService,
+          );
         }
       }
 
@@ -2028,6 +2298,10 @@ class BackgroundCrawlerService {
     final tl = title.toLowerCase();
     if (tl == 'test' || tl == 'news') return false;
 
+    // Minimum word count: real headlines need at least 3 words.
+    final titleWords = title.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+    if (titleWords.length < 3) return false;
+
     // Reject mixed-script titles (Arabic + Chinese etc.) — scraping artifacts
     bool hasArabic = title.contains(RegExp(r'[\u0600-\u06FF]'));
     bool hasCjk = title.contains(RegExp(r'[\u4E00-\u9FFF\u3400-\u4DBF]'));
@@ -2039,7 +2313,10 @@ class BackgroundCrawlerService {
     const siteOnly = {
       'al jazeera','الجزيرة','bbc','cnn','reuters','le monde','hespress',
       'mosaique fm','almasryalyoum','google','facebook','twitter','instagram',
-      'youtube','whatsapp','telegram'
+      'youtube','whatsapp','telegram',
+      'direct tv','directv','sky','nbc','abc','cbs','fox','cnn international',
+      'euronews','al arabiya','alarabiya','al jazeera english','bein sports',
+      'bein sport','rt','rt france','trt','trt arabi','daazn','espn',
     };
     if (siteOnly.contains(tl)) return false;
 
@@ -2047,6 +2324,31 @@ class BackgroundCrawlerService {
     final textToCheck = (content.isNotEmpty ? content : summary);
     final wordCount = textToCheck.split(RegExp(r'\s+')).where((w) => w.length > 2).length;
     if (wordCount < 3) return false;
+
+    // Reject section / category intro boilerplate (e.g. "Toute l'actualité sur le sujet...").
+    final textLower = textToCheck.toLowerCase();
+    final sectionIntroIndicators = <String>[
+      'toute l actualité sur le sujet',
+      'toute lactualité sur le sujet',
+      'toute l’actualité sur le sujet',
+      'consultez l ensemble des articles',
+      'consultez lensemble des articles',
+      'consultez l’ensemble des articles',
+      'de la rubrique',
+      'publiés par',
+      'publies par',
+      'publiés par le',
+      'l ensemble des articles',
+      'lensemble des articles',
+      'l’ensemble des articles',
+      'actualités sur le sujet',
+      'actualites sur le sujet',
+      'toute lactualite sur le sujet',
+      'toute l actualite sur le sujet',
+    ];
+    for (final indicator in sectionIntroIndicators) {
+      if (textLower.contains(indicator)) return false;
+    }
 
     return true;
   }
@@ -2065,7 +2367,8 @@ class BackgroundCrawlerService {
         final href = node.attributes['href'];
         if (href == null || href.isEmpty) continue;
         final absolute = base.resolve(href).toString();
-        if (!NewsUriParser.isValidArticleUrl(absolute)) continue;
+        if (!NewsUriParser.isValidArticleUrl(absolute) ||
+            !NewsUriParser.isSameSourceDomain(source.url, absolute)) continue;
         final normalized = absolute.split('?').first;
         if (seen.add(normalized)) return normalized;
       }

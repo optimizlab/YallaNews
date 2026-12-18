@@ -2,8 +2,7 @@ name: yallanews
 description: "Yalla News - Smart real-time multi language world news reader with curated summaries, offline reading, text-to-speech, dark mode, and trusted sources."
 publish_to: 'none'
 
-version: 26.12.15+711261142
-
+version: 26.12.16+711261143
 environment:
   sdk: ^3.12.0
   flutter: ">=3.44.0"
@@ -42,6 +41,7 @@ dependencies:
   flutter_tts: ^4.2.1
   audioplayers: ^6.0.0
   workmanager: ^0.10.0
+  webview_flutter_windows: ^1.3.2
 
 dependency_overrides:
   win32: "5.5.1"

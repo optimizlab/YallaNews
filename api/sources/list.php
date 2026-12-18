@@ -6,7 +6,7 @@ require_once __DIR__ . '/../db.php';
 
 $all = isset($_GET['all']) && $_GET['all'] == '1';
 
-cache_headers($all ? 60 : 3600);
+no_cache_headers();
 
 try {
     $db = Database::getInstance();

@@ -1,6 +1,11 @@
 analyzer:
   exclude:
     - lib/generated_plugin_registrant.dart
+    - build/**
+    - android/**
+    - ios/**
+    - macos/**
+    - linux/**
 linter:
   rules:
     - always_declare_return_types

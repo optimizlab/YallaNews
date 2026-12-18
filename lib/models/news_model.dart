@@ -420,6 +420,85 @@ class NewsModel {
     return '$hash';
   }
 
+  /// Decodes HTML entities (named, decimal `&#8220;`, and hex `&#x201C;`),
+  /// including double-encoded sequences like `&amp;#8220;`.
+  static String decodeHtmlEntities(String text) {
+    if (text.isEmpty || !text.contains('&')) return text;
+
+    var current = text;
+    for (int pass = 0; pass < 2; pass++) {
+      final next = current.replaceAllMapped(
+        RegExp(r'&(?:#[xX]([0-9A-Fa-f]+)|#(\d+)|([A-Za-z][A-Za-z0-9]+));'),
+        (m) {
+          final hex = m.group(1);
+          if (hex != null) {
+            final code = int.tryParse(hex, radix: 16);
+            if (code != null &&
+                code > 0 &&
+                code <= 0x10FFFF &&
+                (code < 0xD800 || code > 0xDFFF)) {
+              return String.fromCharCode(code);
+            }
+            return m.group(0)!;
+          }
+          final dec = m.group(2);
+          if (dec != null) {
+            final code = int.tryParse(dec);
+            if (code != null &&
+                code > 0 &&
+                code <= 0x10FFFF &&
+                (code < 0xD800 || code > 0xDFFF)) {
+              return String.fromCharCode(code);
+            }
+            return m.group(0)!;
+          }
+          final named = m.group(3)!;
+          return _namedHtmlEntities[named] ??
+              _namedHtmlEntities[named.toLowerCase()] ??
+              m.group(0)!;
+        },
+      );
+      if (next == current) break;
+      current = next;
+      if (!current.contains('&')) break;
+    }
+    return current;
+  }
+
+  static const Map<String, String> _namedHtmlEntities = {
+    'quot': '"',
+    'apos': "'",
+    'lt': '<',
+    'gt': '>',
+    'amp': '&',
+    'nbsp': ' ',
+    'thinsp': ' ',
+    'ensp': ' ',
+    'emsp': ' ',
+    'mdash': '—',
+    'ndash': '–',
+    'hellip': '…',
+    'bull': '•',
+    'lsquo': '\u2018',
+    'rsquo': '\u2019',
+    'ldquo': '\u201C',
+    'rdquo': '\u201D',
+    'laquo': '«',
+    'raquo': '»',
+    'lsaquo': '‹',
+    'rsaquo': '›',
+    'copy': '©',
+    'reg': '®',
+    'trade': '™',
+    'euro': '€',
+    'pound': '£',
+    'yen': '¥',
+    'deg': '°',
+    'middot': '·',
+    'times': '×',
+    'divide': '÷',
+  };
+
   static String resolveImageUrl(String rawImageUrl, String pageUrl) {
     final value = rawImageUrl
         .trim()
@@ -490,24 +569,25 @@ class NewsModel {
     return NewsModel(
       url: url,
       urlHash: computedHash,
-      title: json['title'] ?? '',
-      shortTitle: json['short_title'] ?? '',
-      summary: json['summary'] ?? '',
-      content: json['content'] ?? '',
+      title: decodeHtmlEntities((json['title'] ?? '').toString()),
+      shortTitle: decodeHtmlEntities((json['short_title'] ?? '').toString()),
+      summary: decodeHtmlEntities((json['summary'] ?? '').toString()),
+      content: decodeHtmlEntities((json['content'] ?? '').toString()),
       imageUrl: json['image_url'] ?? getFallbackImage(cat),
       category: cat,
       language: (json['language'] ?? json['lang'] ?? '').toString(),
       sentiment: (json['sentiment'] as num?)?.toDouble() ?? 0.0,
       keywords: _parseKeywords(json['keywords']),
       logs: json['logs'] ?? '',
-      author: json['author'] ?? '',
-      authorName: json['author_name'] ?? '',
+      author: decodeHtmlEntities((json['author'] ?? '').toString()),
+      authorName: decodeHtmlEntities((json['author_name'] ?? '').toString()),
       publishDate: pubDate,
       publishedAt: json['published_at'] ?? pubDate,
       updatedAt: json['updated_at'] ?? '',
-      sourceName:
-          (json['source_name'] ?? json['sourceName'] ?? source['name'] ?? '')
-              .toString(),
+      sourceName: decodeHtmlEntities(
+        (json['source_name'] ?? json['sourceName'] ?? source['name'] ?? '')
+            .toString(),
+      ),
       sourceUrl:
           (json['source_url'] ?? json['sourceUrl'] ?? source['url'] ?? '')
               .toString(),
@@ -515,7 +595,7 @@ class NewsModel {
       imageSourceUrl: json['image_source_url'] ?? '',
       latitude: (json['latitude'] as num?)?.toDouble(),
       longitude: (json['longitude'] as num?)?.toDouble(),
-      aiSummary: json['ai_summary'] ?? '',
+      aiSummary: decodeHtmlEntities((json['ai_summary'] ?? '').toString()),
       translations: _parseStringMap(json['translations']),
       relevanceScore: (json['relevance_score'] as num?)?.toDouble() ?? 0.5,
       eventType: json['event_type'] ?? 'general',

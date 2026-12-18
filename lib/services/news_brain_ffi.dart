@@ -1,9 +1,11 @@
 import 'dart:convert';
 import 'dart:ffi';
 import 'dart:io';
+import 'dart:isolate';
 import 'package:ffi/ffi.dart';
 import 'package:http/http.dart' as http;
 import '../models/news_model.dart';
+import 'news_title_cleaner.dart';
 
 const bool _isWeb = bool.fromEnvironment('dart.library.js_util');
 
@@ -26,6 +28,76 @@ Future<String?> _fetchHtmlDart(String url) async {
     return null;
   } catch (_) {
     return null;
+  }
+}
+
+DynamicLibrary? _openNewsBrainLibrary() {
+  if (_isWeb) return null;
+  try {
+    if (Platform.isWindows) {
+      final possiblePaths = [
+        'newsBrain.dll',
+        'windows/runner/newsBrain.dll',
+        'build/windows/x64/runner/Debug/newsBrain.dll',
+        'build/windows/x64/runner/Release/newsBrain.dll',
+      ];
+      for (final p in possiblePaths) {
+        try {
+          return DynamicLibrary.open(p);
+        } catch (_) {}
+      }
+    } else if (Platform.isAndroid || Platform.isLinux) {
+      return DynamicLibrary.open('libnewsBrain.so');
+    } else if (Platform.isMacOS) {
+      return DynamicLibrary.open('libnewsBrain.dylib');
+    } else if (Platform.isIOS) {
+      return DynamicLibrary.process();
+    }
+  } catch (_) {}
+  return null;
+}
+
+String? _extractArticleUrlInIsolate(String url) {
+  final lib = _openNewsBrainLibrary();
+  if (lib == null) return null;
+  final extractFn = lib.lookupFunction<_ExtractArticleUrlC, _ExtractArticleUrlDart>(
+    'newsbrain_extract_article_url',
+  );
+  final freeFn = lib.lookupFunction<_FreeStringC, _FreeStringDart>(
+    'newsbrain_free_string',
+  );
+  final urlPtr = url.toNativeUtf8();
+  try {
+    final resPtr = extractFn(urlPtr);
+    if (resPtr == nullptr) return null;
+    final jsonStr = resPtr.toDartString();
+    freeFn(resPtr);
+    return jsonStr;
+  } finally {
+    calloc.free(urlPtr);
+  }
+}
+
+String? _extractArticleHtmlInIsolate(String html, String url) {
+  final lib = _openNewsBrainLibrary();
+  if (lib == null) return null;
+  final extractFn = lib.lookupFunction<_ExtractArticleHtmlC, _ExtractArticleHtmlDart>(
+    'newsbrain_extract_article_html',
+  );
+  final freeFn = lib.lookupFunction<_FreeStringC, _FreeStringDart>(
+    'newsbrain_free_string',
+  );
+  final htmlPtr = html.toNativeUtf8();
+  final urlPtr = url.toNativeUtf8();
+  try {
+    final resPtr = extractFn(htmlPtr, urlPtr);
+    if (resPtr == nullptr) return null;
+    final jsonStr = resPtr.toDartString();
+    freeFn(resPtr);
+    return jsonStr;
+  } finally {
+    calloc.free(htmlPtr);
+    calloc.free(urlPtr);
   }
 }
 
@@ -409,30 +481,45 @@ class NewsArticle {
 NewsModel toNewsModel({String? category}) {
     final effectiveContent = plainText.isNotEmpty ? plainText : (subtitle.isNotEmpty ? subtitle : '');
     final effectiveSummary = subtitle.isNotEmpty ? subtitle : (plainText.isNotEmpty && plainText.length <= 200 ? plainText : (plainText.length > 200 ? plainText.substring(0, 200) : ''));
-    final sourceDomain = siteName.isNotEmpty ? siteName : (Uri.tryParse(url)?.host ?? '');
+    final cleanSiteName = NewsModel.decodeHtmlEntities(siteName);
+    final titleResult = NewsTitleCleaner.clean(
+      title,
+      sourceName: cleanSiteName,
+      sourceUrl: url,
+      siteName: cleanSiteName,
+    );
+    final cleanTitle = titleResult.cleanedTitle;
+    final cleanSummary = NewsModel.decodeHtmlEntities(effectiveSummary);
+    final cleanContent = NewsModel.decodeHtmlEntities(effectiveContent);
+    final cleanAuthor = NewsModel.decodeHtmlEntities(author);
+    final sourceDomain = cleanSiteName.isNotEmpty
+        ? cleanSiteName
+        : (Uri.tryParse(url)?.host ?? '');
     final sourceAttribution = <Map<String, dynamic>>[
       {
-        'name': author.isNotEmpty ? author : siteName,
+        'name': cleanAuthor.isNotEmpty ? cleanAuthor : cleanSiteName,
         'domain': sourceDomain,
         'url': url,
-        'title': title,
+        'title': cleanTitle,
         'publishDate': publishDate,
       }
     ];
     return NewsModel(
       url: url.isNotEmpty ? url : canonicalUrl,
-      title: title,
-      summary: effectiveSummary,
-      content: effectiveContent,
+      title: cleanTitle,
+      summary: cleanSummary,
+      content: cleanContent,
       imageUrl: leadImageUrl,
       category: category ?? 'General',
       sentiment: 0.0,
       keywords: const [],
       logs: '[newsBrain] Rebuilt from PageSkeleton',
-      author: author,
+      author: cleanAuthor,
       publishDate: publishDate.isNotEmpty ? publishDate : DateTime.now().toIso8601String(),
       sourceCount: 1,
-      sources: siteName.isNotEmpty ? [siteName] : (Uri.tryParse(url)?.host != null ? [Uri.parse(url).host] : const []),
+      sources: cleanSiteName.isNotEmpty
+          ? [cleanSiteName]
+          : (Uri.tryParse(url)?.host != null ? [Uri.parse(url).host] : const []),
       structuredData: {'source_attributions': sourceAttribution},
       isFresh: NewsModel.computeFreshness(publishDate.isNotEmpty ? publishDate : DateTime.now().toIso8601String()),
     );
@@ -604,50 +691,233 @@ class NewsBrainService {
 
   /// Full extraction pipeline from URL -> NewsArticle
   /// On Android/iOS: fetches HTML via Dart http, then passes to C++ pipeline.
-  /// On Windows: C++ handles HTTP directly via WinHTTP.
-  Future<NewsArticle?> extractArticleUrl(String url) async {
+  /// On Windows: C++ handles HTTP directly via WinHTTP inside a worker isolate.
+  /// When [expectedLanguage] is provided (e.g. `'ar'`, `'es'`, `'fr'`, `'en'`, `'tr'`),
+  /// rejects and returns `null` if the extracted article is not in that language.
+  Future<NewsArticle?> extractArticleUrl(
+    String url, {
+    String? expectedLanguage,
+  }) async {
     _ensureInitialized();
     if (_lib == null) return null;
 
+    NewsArticle? article;
     if (_useDartHttp) {
       final html = await _fetchHtmlDart(url);
       if (html == null || html.isEmpty) return null;
-      return extractArticleHtml(html, url: url);
+      article = await extractArticleHtml(
+        html,
+        url: url,
+        expectedLanguage: expectedLanguage,
+      );
+      return article;
     }
 
     if (_extractArticleUrl == null || _freeString == null) return null;
-    final urlPtr = url.toNativeUtf8();
-    try {
-      final resPtr = _extractArticleUrl!(urlPtr);
-      if (resPtr == nullptr) return null;
-      final jsonStr = resPtr.toDartString();
-      _freeString!(resPtr);
-      return NewsArticle.fromJson(jsonDecode(jsonStr) as Map<String, dynamic>);
-    } finally {
-      calloc.free(urlPtr);
+    final jsonStr = await Isolate.run(() => _extractArticleUrlInIsolate(url));
+    if (jsonStr == null || jsonStr.isEmpty) return null;
+    article = NewsArticle.fromJson(jsonDecode(jsonStr) as Map<String, dynamic>);
+    if (expectedLanguage != null &&
+        expectedLanguage.isNotEmpty &&
+        !isArticleInLanguage(
+          title: article.title,
+          content: article.plainText,
+          summary: article.subtitle,
+          expectedLanguage: expectedLanguage,
+        )) {
+      return null;
     }
+    return article;
   }
 
-  /// Full extraction pipeline from raw HTML -> NewsArticle
-  Future<NewsArticle?> extractArticleHtml(String html, {String url = ''}) async {
+  /// Full extraction pipeline from raw HTML -> NewsArticle (runs in worker isolate).
+  Future<NewsArticle?> extractArticleHtml(
+    String html, {
+    String url = '',
+    String? expectedLanguage,
+  }) async {
     _ensureInitialized();
     if (_extractArticleHtml == null || _freeString == null) return null;
 
-    final htmlPtr = html.toNativeUtf8();
-    final urlPtr = url.toNativeUtf8();
-    try {
-      final resPtr = _extractArticleHtml!(htmlPtr, urlPtr);
-      if (resPtr == nullptr) return null;
-
-      final jsonStr = resPtr.toDartString();
-      _freeString!(resPtr);
-
-      final Map<String, dynamic> data = jsonDecode(jsonStr);
-      return NewsArticle.fromJson(data);
-    } finally {
-      calloc.free(htmlPtr);
-      calloc.free(urlPtr);
+    final jsonStr = await Isolate.run(
+      () => _extractArticleHtmlInIsolate(html, url),
+    );
+    if (jsonStr == null || jsonStr.isEmpty) return null;
+    final Map<String, dynamic> data = jsonDecode(jsonStr);
+    final article = NewsArticle.fromJson(data);
+    if (expectedLanguage != null &&
+        expectedLanguage.isNotEmpty &&
+        !isArticleInLanguage(
+          title: article.title,
+          content: article.plainText,
+          summary: article.subtitle,
+          expectedLanguage: expectedLanguage,
+        )) {
+      return null;
     }
+    return article;
+  }
+
+  /// Normalizes and cleans a news headline by removing contextual publisher
+  /// attribution while preserving editorial content.
+  TitleCleaningResult cleanTitle(
+    String rawTitle, {
+    String? sourceName,
+    String? sourceUrl,
+    String? siteName,
+  }) {
+    return NewsTitleCleaner.clean(
+      rawTitle,
+      sourceName: sourceName,
+      sourceUrl: sourceUrl,
+      siteName: siteName,
+    );
+  }
+
+  /// Normalizes a language tag (e.g. `'ar_MA'`, `'es-ES'`, `'Arabic'`) to a
+  /// 2-letter code (`'ar'`, `'en'`, `'fr'`, `'es'`, `'tr'`).
+  static String normalizeLanguageCode(String language) {
+    final norm = language.trim().toLowerCase().replaceAll('_', '-');
+    if (norm.isEmpty) return '';
+    if (norm.startsWith('ar') || norm == 'arabic') return 'ar';
+    if (norm.startsWith('es') || norm == 'spanish') return 'es';
+    if (norm.startsWith('fr') || norm == 'french') return 'fr';
+    if (norm.startsWith('tr') || norm == 'turkish') return 'tr';
+    if (norm.startsWith('en') || norm == 'english') return 'en';
+    return norm.split('-').first;
+  }
+
+  /// Detects the primary language (`'ar'`, `'en'`, `'fr'`, `'es'`, `'tr'`, or
+  /// `'unknown'`) of [text] using script counts and stopword/diacritic scoring.
+  static String detectTextLanguage(String text) {
+    final trimmed = text.trim();
+    if (trimmed.isEmpty) return 'unknown';
+
+    int arabicChars = 0;
+    int latinChars = 0;
+    for (final rune in trimmed.runes) {
+      if ((rune >= 0x0600 && rune <= 0x06FF) ||
+          (rune >= 0x0750 && rune <= 0x077F) ||
+          (rune >= 0x08A0 && rune <= 0x08FF) ||
+          (rune >= 0xFB50 && rune <= 0xFDFF) ||
+          (rune >= 0xFE70 && rune <= 0xFEFF)) {
+        arabicChars++;
+      } else if ((rune >= 0x0041 && rune <= 0x005A) ||
+          (rune >= 0x0061 && rune <= 0x007A) ||
+          (rune >= 0x00C0 && rune <= 0x024F)) {
+        latinChars++;
+      }
+    }
+
+    final totalLetters = arabicChars + latinChars;
+    if (totalLetters == 0) return 'unknown';
+    if (arabicChars > 0 && arabicChars >= latinChars) {
+      return 'ar';
+    }
+    if (arabicChars >= 12 && (arabicChars / totalLetters) >= 0.35) {
+      return 'ar';
+    }
+
+    final lower = trimmed.toLowerCase();
+    final tokens = lower
+        .split(RegExp(r'[^\p{L}]+', unicode: true))
+        .where((w) => w.isNotEmpty)
+        .toList();
+    if (tokens.isEmpty) return 'unknown';
+
+    const enStop = <String>{
+      'the', 'and', 'for', 'with', 'that', 'this', 'from', 'was', 'were',
+      'are', 'have', 'has', 'had', 'said', 'will', 'would', 'about', 'after',
+      'which', 'their', 'been', 'into', 'they', 'more', 'than', 'over',
+    };
+    const frStop = <String>{
+      'le', 'la', 'les', 'des', 'du', 'un', 'une', 'dans', 'pour', 'avec',
+      'sur', 'par', 'est', 'sont', 'qui', 'que', 'pas', 'plus', 'selon',
+      'après', 'cette', 'aux', 'mais', 'entre', 'ont', 'été', 'comme',
+    };
+    const esStop = <String>{
+      'el', 'la', 'los', 'las', 'del', 'que', 'para', 'con', 'por', 'una',
+      'uno', 'como', 'pero', 'más', 'según', 'sobre', 'entre', 'también',
+      'después', 'esta', 'este', 'son', 'fue', 'han', 'desde', 'hasta',
+    };
+    const trStop = <String>{
+      've', 'bir', 'bu', 'için', 'ile', 'olan', 'olarak', 'daha', 'çok',
+      'dedi', 'sonra', 'göre', 'kadar', 'ancak', 'ama', 'gibi', 'değil',
+      'üzerinde', 'tarafından', 'yeni', 'büyük', 'oldu', 'etti',
+    };
+
+    int enScore = 0;
+    int frScore = 0;
+    int esScore = 0;
+    int trScore = 0;
+
+    for (final w in tokens) {
+      if (enStop.contains(w)) enScore += 2;
+      if (frStop.contains(w)) frScore += 2;
+      if (esStop.contains(w)) esScore += 2;
+      if (trStop.contains(w)) trScore += 2;
+    }
+
+    // Distinct script diacritic/punctuation signals
+    if (RegExp(r'[ğĞşŞıİ]').hasMatch(trimmed)) trScore += 8;
+    if (RegExp(r'[ñÑ¿¡]').hasMatch(trimmed)) esScore += 8;
+    if (RegExp(r'[àâèêëîïôùûœæ«»]').hasMatch(lower)) frScore += 4;
+    if (RegExp(r'[áíóú]').hasMatch(lower)) esScore += 2;
+    if (RegExp(r'[çöü]').hasMatch(lower)) {
+      trScore += 1;
+      frScore += 1;
+    }
+
+    final scores = <String, int>{
+      'en': enScore,
+      'fr': frScore,
+      'es': esScore,
+      'tr': trScore,
+    };
+
+    String bestLang = 'unknown';
+    int bestScore = 0;
+    for (final entry in scores.entries) {
+      if (entry.value > bestScore) {
+        bestScore = entry.value;
+        bestLang = entry.key;
+      }
+    }
+    return bestScore >= 2 ? bestLang : 'unknown';
+  }
+
+  /// Returns `true` when the article's title/summary/content matches
+  /// [expectedLanguage] (the user's active app language).
+  bool isArticleInLanguage({
+    required String title,
+    required String content,
+    required String summary,
+    required String expectedLanguage,
+  }) {
+    final target = normalizeLanguageCode(expectedLanguage);
+    if (target.isEmpty) return true;
+
+    final combined = '${title.trim()} ${summary.trim()} ${content.trim()}'.trim();
+    if (combined.length < 15) return false;
+
+    final detected = detectTextLanguage(combined);
+    if (detected == target) return true;
+
+    // For Arabic app sessions, strictly require Arabic script in the title/body.
+    if (target == 'ar') {
+      return false;
+    }
+
+    // Reject if clearly identified as another language (e.g. Arabic/English/French/etc.).
+    if (detected != 'unknown' && detected != target) {
+      return false;
+    }
+
+    // When unknown (short/ambiguous Latin snippet), reject if it contains Arabic.
+    if (RegExp(r'[\u0600-\u06FF]').hasMatch(combined)) {
+      return false;
+    }
+    return true;
   }
 
   /// Classify article via C++ NLP and return raw JSON with category/sentiment/keywords/entities.

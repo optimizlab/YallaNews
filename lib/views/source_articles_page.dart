@@ -12,6 +12,8 @@ import '../services/gemma_service.dart';
 import '../services/app_settings.dart';
 import '../services/arabic_normalizer.dart';
 import '../services/category_service.dart';
+import '../services/background_crawler_service.dart';
+import '../services/news_brain_ffi.dart';
 import '../database/news_db.dart';
 import '../widgets/shimmer_loading.dart';
 import '../widgets/cached_news_image.dart';
@@ -158,7 +160,7 @@ class _SourceArticlesPageState extends State<SourceArticlesPage> {
     }
   }
 
-  Future<void> _crawlSource() async {
+  Future<void> _crawlSource({bool force = false}) async {
     setState(() {
       _isLoading = true;
       _articles = [];
@@ -167,6 +169,38 @@ class _SourceArticlesPageState extends State<SourceArticlesPage> {
     widget.engineService.clearLogs();
     widget.engineService.addLog("[SYSTEM] Triggering Two-Pass Crawling Pipeline for source: ${widget.source.name}");
 
+    final lockAcquired =
+        await BackgroundCrawlerService.instance.acquireSourceCrawlLock(
+      widget.source,
+      cooldownMs: force ? 0 : 20 * 60 * 1000,
+      engineService: widget.engineService,
+    );
+    if (!lockAcquired) {
+      try {
+        final saved = await NewsDatabase.instance.getArticlesBySourcePaginated(
+          widget.source.url,
+          page: 1,
+          limit: 20,
+        );
+        final total = await NewsDatabase.instance.getArticlesBySourceCount(
+          widget.source.url,
+        );
+        if (mounted) {
+          setState(() {
+            _isLoading = false;
+            _articles = saved;
+            _hasMore = saved.length < total;
+          });
+        }
+      } catch (_) {
+        if (mounted) {
+          setState(() => _isLoading = false);
+        }
+      }
+      return;
+    }
+
+    bool crawledSuccessfully = false;
     try {
       // No static source list: the engine does not consume localDbJson, so an
       // empty array avoids any dependence on bundled/mocked data.
@@ -177,6 +211,7 @@ class _SourceArticlesPageState extends State<SourceArticlesPage> {
       final sourceResult = await widget.engineService.processNewsUrl(widget.source.url, jsonStr);
       
       if (sourceResult['success'] == true) {
+        crawledSuccessfully = true;
         if (sourceResult['is_source'] == true) {
           List<dynamic> rawUrlsDynamic = sourceResult['articles'] ?? [];
           List<String> rawUrls = rawUrlsDynamic.map((u) => u.toString()).toList();
@@ -235,11 +270,37 @@ class _SourceArticlesPageState extends State<SourceArticlesPage> {
                 final article = NewsModel.fromJson(artResult, artUrl);
                 final String classificationText = '${article.title} ${article.summary} ${article.content}';
                 final String detectedCategory = await _gemmaClassifyCategory(classificationText, url: artUrl, validCategoryIds: CategoryService.instance.categoryIds);
-                final classifiedArticle = article.copyWith(category: detectedCategory);
+                final titleCleaning = NewsBrainService.instance.cleanTitle(
+                  article.title,
+                  sourceName: widget.source.name,
+                  sourceUrl: widget.source.url,
+                );
+                final classifiedArticle = article.copyWith(
+                  title: titleCleaning.cleanedTitle,
+                  category: detectedCategory,
+                );
                 widget.engineService.addLog("[CATEGORY] Detected: \"$detectedCategory\" for URL: $artUrl");
 
                 if (!YallaEngineService.hasValidTitle(classifiedArticle.title)) {
                   widget.engineService.addLog("[VALIDATION] Skipped invalid title for URL: $artUrl");
+                  continue;
+                }
+
+                final appLanguage = NewsBrainService.normalizeLanguageCode(
+                  AppSettings.instance.locale?.languageCode ?? 'ar',
+                );
+                if (!NewsBrainService.instance.isArticleInLanguage(
+                  title: classifiedArticle.title,
+                  content: classifiedArticle.content,
+                  summary: classifiedArticle.summary,
+                  expectedLanguage: appLanguage,
+                )) {
+                  final detectedLang = NewsBrainService.detectTextLanguage(
+                    '${classifiedArticle.title} ${classifiedArticle.summary} ${classifiedArticle.content}',
+                  );
+                  widget.engineService.addLog(
+                    "[NEWSBRAIN] Rejected non-$appLanguage article (detected=$detectedLang) for URL: $artUrl",
+                  );
                   continue;
                 }
 
@@ -329,6 +390,11 @@ class _SourceArticlesPageState extends State<SourceArticlesPage> {
     } catch (e) {
       widget.engineService.addLog("[ERROR] Pipeline execution crash: $e");
     } finally {
+      await BackgroundCrawlerService.instance.completeSourceCrawlLock(
+        widget.source,
+        crawled: crawledSuccessfully,
+        engineService: widget.engineService,
+      );
       setState(() {
         _isLoading = false;
         _currentPage = 1;
@@ -359,7 +425,7 @@ class _SourceArticlesPageState extends State<SourceArticlesPage> {
   Future<void> _recrawlSource() async {
     final db = NewsDatabase.instance;
     await db.clearArticlesForSource(widget.source.url);
-    await _crawlSource();
+    await _crawlSource(force: true);
   }
 
   /// Classify an article category using Gemma (offline AI), with fallback to

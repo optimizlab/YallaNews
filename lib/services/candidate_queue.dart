@@ -161,6 +161,13 @@ class CandidateQueue {
   int get failedCount => _items.where((c) => c.status == CrawlStatus.failed).length;
   int get processingCount => _processing.length;
 
+  /// Clears all queued, seen, and in-flight candidates (used when switching sources).
+  void clear() {
+    _items.clear();
+    _seenUrls.clear();
+    _processing.clear();
+  }
+
   /// Add candidates, deduplicating by canonical URL. Returns count actually added.
   int addAll(Iterable<CrawlCandidate> candidates) {
     int added = 0;

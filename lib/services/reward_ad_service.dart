@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' show BuildContext;
 import 'package:google_mobile_ads/google_mobile_ads.dart';
@@ -21,16 +22,21 @@ class RewardAdService {
   static const String _prefsKeyArticlesReadCount = 'reward_ad_articles_read_count';
   static const String _prefsKeyAppStartTime = 'reward_ad_app_start_time';
 
-  static const int _minIntervalBetweenAdsMinutes = 5;
   static const int _maxAdsPerDay = 10;
   static const int _minEngagementScoreForAd = 0;
   static const int _engagementBoostPerArticleRead = 10;
   static const int _engagementBoostPerAction = 5;
   static const int _engagementDecayPerHour = 2;
 
-  // ── Reward ad trigger thresholds ──────────────────────────────────────────
-  static const int _minArticlesReadBeforeRewardAd = 2;
-  static const int _minSecondsSpentBeforeRewardAd = 5;
+  // ── Randomized reward ad trigger ranges ───────────────────────────────────
+  static const int _minArticlesPerAd = 2;
+  static const int _maxArticlesPerAd = 5;
+  static const int _minSecondsPerAd = 45;
+  static const int _maxSecondsPerAd = 120;
+
+  final Random _random = Random();
+  late int _targetArticlesForNextAd = _rollTargetArticles();
+  late int _targetSecondsForNextAd = _rollTargetSeconds();
 
   RewardedInterstitialAd? _rewardedInterstitialAd;
   bool _isAdLoading = false;
@@ -40,7 +46,17 @@ class RewardAdService {
   int _totalAdsShown = 0;
   int _totalRewardsEarned = 0;
   int _articlesReadCount = 0;
+  int _articlesReadSinceLastAd = 0;
   int? _sessionStartTime;
+  int? _windowStartTime;
+
+  int _rollTargetArticles() =>
+      _minArticlesPerAd +
+      _random.nextInt(_maxArticlesPerAd - _minArticlesPerAd + 1);
+
+  int _rollTargetSeconds() =>
+      _minSecondsPerAd +
+      _random.nextInt(_maxSecondsPerAd - _minSecondsPerAd + 1);
 
   final StreamController<RewardAdEvent> _eventController =
       StreamController<RewardAdEvent>.broadcast();
@@ -55,13 +71,15 @@ class RewardAdService {
   int get totalRewardsEarned => _totalRewardsEarned;
   int get articlesReadCount => _articlesReadCount;
 
-  /// Returns true when enough articles have been read and enough time has
-  /// been spent in the app to warrant showing a reward ad.
+  /// Returns true when a randomized number of articles have been read and a
+  /// randomized amount of time has been spent in the app since session start
+  /// (or the previous reward ad).
   bool get shouldShowRewardAdOnRead {
-    if (_articlesReadCount < _minArticlesReadBeforeRewardAd) return false;
-    if (_sessionStartTime == null) return false;
-    final elapsed = DateTime.now().millisecondsSinceEpoch - _sessionStartTime!;
-    return elapsed >= _minSecondsSpentBeforeRewardAd * 1000;
+    if (_articlesReadSinceLastAd < _targetArticlesForNextAd) return false;
+    final start = _windowStartTime ?? _sessionStartTime;
+    if (start == null) return false;
+    final elapsed = DateTime.now().millisecondsSinceEpoch - start;
+    return elapsed >= _targetSecondsForNextAd * 1000;
   }
 
   Future<void> initialize() async {
@@ -71,13 +89,18 @@ class RewardAdService {
     await _loadPersistedData();
     await _resetDailyCountersIfNeeded();
     _startEngagementDecayTimer();
-    _sessionStartTime ??= DateTime.now().millisecondsSinceEpoch;
-    // Do not auto-preload on app start; preload only after user engagement
-    // (article read) so the user can read at least 2 items before ads appear.
+    final now = DateTime.now().millisecondsSinceEpoch;
+    _sessionStartTime ??= now;
+    _windowStartTime ??= now;
+    _targetArticlesForNextAd = _rollTargetArticles();
+    _targetSecondsForNextAd = _rollTargetSeconds();
+    debugPrint(
+      '[REWARD AD] Initialized next target: articles=$_targetArticlesForNextAd, seconds=$_targetSecondsForNextAd',
+    );
   }
 
   /// Call when the user finishes reading an article. Increments the read count
-  /// and shows a reward ad when thresholds are met.
+  /// and shows a reward ad when randomized thresholds are met.
   ///
   /// [context] is unused — [RewardedInterstitialAd.show] does not require a
   /// BuildContext. It is accepted for API compatibility.
@@ -86,11 +109,15 @@ class RewardAdService {
     VoidCallback? onRewardEarned,
     VoidCallback? onAdDismissed,
   }) async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    _sessionStartTime ??= now;
+    _windowStartTime ??= now;
     _articlesReadCount++;
+    _articlesReadSinceLastAd++;
     trackUserEngagement(EngagementType.articleRead);
     await _persistData();
     debugPrint(
-      '[REWARD AD] Articles read: $_articlesReadCount, engagement=$_engagementScore, shouldShow=${shouldShowRewardAdOnRead}',
+      '[REWARD AD] Articles read: $_articlesReadSinceLastAd/$_targetArticlesForNextAd (total=$_articlesReadCount), targetSec=$_targetSecondsForNextAd, shouldShow=$shouldShowRewardAdOnRead',
     );
     if (shouldShowRewardAdOnRead) {
       await showAdIfAppropriate(
@@ -181,12 +208,12 @@ class RewardAdService {
       final prefs = await SharedPreferences.getInstance();
       final lastTime = prefs.getInt(_prefsKeyLastAdTime) ?? 0;
       final now = DateTime.now().millisecondsSinceEpoch;
-      final minutesSinceLastAd = (now - lastTime) / (1000 * 60);
+      final secondsSinceLastAd = (now - lastTime) / 1000.0;
       debugPrint(
-        '[REWARD AD] Last ad time: $lastTime, minutes since: $minutesSinceLastAd',
+        '[REWARD AD] Last ad time: $lastTime, seconds since: ${secondsSinceLastAd.toStringAsFixed(1)} (target=${_targetSecondsForNextAd}s)',
       );
-      if (minutesSinceLastAd < _minIntervalBetweenAdsMinutes) {
-        debugPrint('[REWARD AD] Blocked: interval not elapsed');
+      if (lastTime > 0 && secondsSinceLastAd < _targetSecondsForNextAd) {
+        debugPrint('[REWARD AD] Blocked: randomized interval not elapsed');
         return false;
       }
     } catch (_) {}
@@ -303,7 +330,14 @@ class RewardAdService {
   void _recordAdShown() async {
     _adsShownToday++;
     _totalAdsShown++;
+    _articlesReadSinceLastAd = 0;
     final now = DateTime.now().millisecondsSinceEpoch;
+    _windowStartTime = now;
+    _targetArticlesForNextAd = _rollTargetArticles();
+    _targetSecondsForNextAd = _rollTargetSeconds();
+    debugPrint(
+      '[REWARD AD] Next ad target rolled: articles=$_targetArticlesForNextAd, seconds=$_targetSecondsForNextAd',
+    );
 
     try {
       final prefs = await SharedPreferences.getInstance();

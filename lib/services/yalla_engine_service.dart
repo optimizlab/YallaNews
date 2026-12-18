@@ -77,27 +77,70 @@ class YallaEngineService extends ChangeNotifier {
     autoDetectEngine();
   }
 
+  static const int _maxConsoleLogs = 500;
+  Timer? _notifyThrottleTimer;
+  Timer? _logFlushTimer;
+  final List<String> _pendingFileLogs = [];
+  File? _cachedLogFile;
+  bool _isFlushingLogs = false;
+
   void addLog(String log) {
+    if (_consoleLogs.length >= _maxConsoleLogs) {
+      _consoleLogs.removeAt(0);
+    }
     _consoleLogs.add(log);
-    _logStreamController.add(log);
-    notifyListeners();
-    _writeLogToFile(log);
+    if (!_logStreamController.isClosed) {
+      _logStreamController.add(log);
+    }
+    // Throttle ChangeNotifier rebuilds so rapid crawler logs never starve UI frames.
+    _notifyThrottleTimer ??= Timer(const Duration(milliseconds: 250), () {
+      _notifyThrottleTimer = null;
+      notifyListeners();
+    });
+    _queueLogForFile(log);
   }
 
-  Future<void> _writeLogToFile(String log) async {
+  void _queueLogForFile(String log) {
+    final timestamp = DateTime.now().toIso8601String();
+    _pendingFileLogs.add('[$timestamp] $log');
+    if (_pendingFileLogs.length >= 20) {
+      _logFlushTimer?.cancel();
+      _logFlushTimer = null;
+      unawaited(_flushLogFile());
+    } else {
+      _logFlushTimer ??= Timer(const Duration(seconds: 2), () {
+        _logFlushTimer = null;
+        unawaited(_flushLogFile());
+      });
+    }
+  }
+
+  Future<void> _flushLogFile() async {
+    if (_isFlushingLogs || _pendingFileLogs.isEmpty) return;
+    _isFlushingLogs = true;
+    final batch = List<String>.from(_pendingFileLogs);
+    _pendingFileLogs.clear();
     try {
-      final directory = Platform.isWindows || Platform.isLinux || Platform.isMacOS
-          ? Directory('${Platform.environment['LOCALAPPDATA'] ?? Platform.environment['HOME'] ?? '.'}/YallaNews/logs')
-          : await getApplicationDocumentsDirectory();
-      
-      if (!await directory.exists()) {
-        await directory.create(recursive: true);
+      if (_cachedLogFile == null) {
+        final directory =
+            Platform.isWindows || Platform.isLinux || Platform.isMacOS
+            ? Directory(
+                '${Platform.environment['LOCALAPPDATA'] ?? Platform.environment['HOME'] ?? '.'}/YallaNews/logs',
+              )
+            : await getApplicationDocumentsDirectory();
+        if (!await directory.exists()) {
+          await directory.create(recursive: true);
+        }
+        _cachedLogFile = File('${directory.path}/yallanews_debug.log');
       }
-      
-      final file = File('${directory.path}/yallanews_debug.log');
-      final timestamp = DateTime.now().toIso8601String();
-      await file.writeAsString('[$timestamp] $log\n', mode: FileMode.append);
-    } catch (_) {}
+      await _cachedLogFile!.writeAsString(
+        '${batch.join('\n')}\n',
+        mode: FileMode.append,
+      );
+    } catch (_) {
+    } finally {
+      _isFlushingLogs = false;
+    }
   }
 
   void clearLogs() {
@@ -107,54 +150,7 @@ class YallaEngineService extends ChangeNotifier {
   }
 
   // ─── HTML Entity Decoder ──────────────────────────────────────────────────────
-  static String _decodeHtml(String text) {
-    if (text.isEmpty) return text;
-
-    text = text.replaceAll('&quot;', '"');
-    text = text.replaceAll('&#34;', '"');
-    text = text.replaceAll('&#x22;', '"');
-    text = text.replaceAll('\u0022', '"');
-    text = text.replaceAll('&apos;', "'");
-    text = text.replaceAll('\'', "'");
-    text = text.replaceAll('&#039;', "'");
-    text = text.replaceAll('&lt;', '<');
-    text = text.replaceAll('&gt;', '>');
-    text = text.replaceAll('&nbsp;', ' ');
-    text = text.replaceAll('&thinsp;', ' ');
-    text = text.replaceAll('&ensp;', ' ');
-    text = text.replaceAll('&emsp;', ' ');
-    text = text.replaceAll('&mdash;', '—');
-    text = text.replaceAll('&ndash;', '–');
-    text = text.replaceAll('&hellip;', '…');
-    text = text.replaceAll('&bull;', '•');
-    text = text.replaceAll('&lsquo;', '\u2018');
-    text = text.replaceAll('&rsquo;', '\u2019');
-    text = text.replaceAll('&ldquo;', '\u201C');
-    text = text.replaceAll('&rdquo;', '\u201D');
-    text = text.replaceAll('&copy;', '©');
-    text = text.replaceAll('&reg;', '®');
-    text = text.replaceAll('&trade;', '™');
-    text = text.replaceAll('&euro;', '€');
-    text = text.replaceAll('&pound;', '£');
-    text = text.replaceAll('&yen;', '¥');
-    text = text.replaceAll('&deg;', '°');
-    text = text.replaceAllMapped(RegExp(r'&#x([0-9A-Fa-f]+);'), (m) {
-      try {
-        return String.fromCharCode(int.parse(m.group(1)!, radix: 16));
-      } catch (_) {
-        return '';
-      }
-    });
-    text = text.replaceAllMapped(RegExp(r'&#(\d+);'), (m) {
-      try {
-        return String.fromCharCode(int.parse(m.group(1)!));
-      } catch (_) {
-        return '';
-      }
-    });
-    text = text.replaceAll('&amp;', '&');
-    return text;
-  }
+  static String _decodeHtml(String text) => NewsModel.decodeHtmlEntities(text);
 
   static String _stripHtmlTags(String text) {
     if (text.isEmpty) return text;
@@ -1554,7 +1550,8 @@ class YallaEngineService extends ChangeNotifier {
           }
 
           final linkUrl = linkUri.toString();
-          if (NewsUriParser.isValidArticleUrl(linkUrl)) {
+          if (NewsUriParser.isValidArticleUrl(linkUrl) &&
+              NewsUriParser.isSameSourceDomain(url, linkUrl)) {
             articleUrls.add(linkUrl);
           }
         }

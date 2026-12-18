@@ -120,7 +120,6 @@ class NewsUriParser {
     // 1. Domain Check
     final domain = uri.host.toLowerCase().replaceAll('www.', '');
     if (blacklistedDomains.contains(domain)) return false;
-
     // 2. Query Params Check (social shares, logins etc.)
     final lowerUrl = url.toLowerCase();
     if (lowerUrl.contains('utm_source=') ||
@@ -196,6 +195,63 @@ class NewsUriParser {
     }
 
     return true;
+  }
+
+  /// Validates if a URL is a structurally valid source URL (homepage or section).
+  /// Much lighter than [isValidArticleUrl]: only checks scheme, host, and domain
+  /// blacklist. Source URLs may be homepages or section index pages, which would
+  /// be rejected by [isValidArticleUrl].
+  static bool isValidSourceUrl(String url) {
+    if (url.isEmpty || !url.startsWith('http')) return false;
+
+    final uri = Uri.tryParse(url);
+    if (uri == null || uri.host.isEmpty) return false;
+
+    final domain = uri.host.toLowerCase().replaceAll('www.', '');
+    if (blacklistedDomains.contains(domain)) return false;
+
+    return true;
+  }
+
+  /// Extracts the normalized host (lowercase, without leading `www.`).
+  static String normalizedHost(String url) {
+    final uri = Uri.tryParse(url.trim());
+    if (uri == null || uri.host.isEmpty) return '';
+    var host = uri.host.toLowerCase();
+    if (host.startsWith('www.')) host = host.substring(4);
+    return host;
+  }
+
+  /// Extracts the registrable base domain (e.g. `independentarabia.com` from
+  /// `www.independentarabia.com`, or `independent.co.uk` from `www.independent.co.uk`).
+  static String baseDomain(String url) {
+    final host = normalizedHost(url);
+    if (host.isEmpty) return '';
+    final parts = host.split('.').where((p) => p.isNotEmpty).toList();
+    if (parts.length <= 2) return host;
+    const twoPartTlds = {
+      'co.uk', 'org.uk', 'ac.uk', 'gov.uk',
+      'com.sa', 'com.eg', 'com.ma', 'co.ma',
+      'com.tr', 'com.fr', 'com.es', 'com.au',
+      'co.jp', 'com.br', 'com.mx', 'com.ar',
+    };
+    final lastTwo = '${parts[parts.length - 2]}.${parts[parts.length - 1]}';
+    if (twoPartTlds.contains(lastTwo) && parts.length >= 3) {
+      return '${parts[parts.length - 3]}.$lastTwo';
+    }
+    return lastTwo;
+  }
+
+  /// Returns true only when [candidateUrl] belongs to the exact same base
+  /// domain as [sourceUrl] (e.g. `independentarabia.com` rejects `independent.co.uk`).
+  static bool isSameSourceDomain(String sourceUrl, String candidateUrl) {
+    final sourceHost = normalizedHost(sourceUrl);
+    final candidateHost = normalizedHost(candidateUrl);
+    if (sourceHost.isEmpty || candidateHost.isEmpty) return false;
+    if (sourceHost == candidateHost) return true;
+    final sourceBase = baseDomain(sourceUrl);
+    final candidateBase = baseDomain(candidateUrl);
+    return sourceBase.isNotEmpty && sourceBase == candidateBase;
   }
 
   /// Parses a valid article URL into metadata and priorities.

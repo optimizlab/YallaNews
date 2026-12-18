@@ -1,0 +1,10 @@
+# ninja log v5
+1	297	8191364203898123	CMakeFiles/jni.dir/include/dart_api_dl.c.o	3b3cf00669f38bbb
+20	441	8191364205298144	CMakeFiles/jni.dir/dartjni.c.o	a3b5aea088f2fc19
+11	595	8191364206861862	CMakeFiles/jni.dir/third_party/global_jni_env.c.o	ff91c2bed337cedd
+595	745	8191364208355785	D:/FLUTTER_PROJECTS/YallaNews/build/jni/intermediates/cxx/Debug/02q1l2s1/obj/arm64-v8a/libdartjni.so	708756bdc1dc9b86
+27	297	8191405939054882	D:/FLUTTER_PROJECTS/YallaNews/build/jni/intermediates/cxx/Debug/02q1l2s1/obj/arm64-v8a/libdartjni.so	708756bdc1dc9b86
+14	186	8191452394581905	D:/FLUTTER_PROJECTS/YallaNews/build/jni/intermediates/cxx/Debug/02q1l2s1/obj/arm64-v8a/libdartjni.so	708756bdc1dc9b86
+33	367	8192192406306053	D:/FLUTTER_PROJECTS/YallaNews/build/jni/intermediates/cxx/Debug/02q1l2s1/obj/arm64-v8a/libdartjni.so	708756bdc1dc9b86
+55	1210	8192928303372231	D:/FLUTTER_PROJECTS/YallaNews/build/jni/intermediates/cxx/Debug/02q1l2s1/obj/arm64-v8a/libdartjni.so	708756bdc1dc9b86
+18	439	8193112970886921	D:/FLUTTER_PROJECTS/YallaNews/build/jni/intermediates/cxx/Debug/02q1l2s1/obj/arm64-v8a/libdartjni.so	708756bdc1dc9b86

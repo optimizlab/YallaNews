@@ -199,6 +199,12 @@ class RealNewsValidator {
     if (title.length < 5) return _TitleCheck(false, 'title too short (<5 chars)');
     if (title.length > 200) return _TitleCheck(false, 'title too long (>200 chars)');
 
+    // Minimum word count: real headlines need at least 3 words.
+    final titleWords = title.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+    if (titleWords.length < 3) {
+      return _TitleCheck(false, 'title too short (<3 words)');
+    }
+
     // Punctuation-only or placeholder titles
     if (RegExp(r'^[\s\.\-_,:;!?…«»()\[\]{}]{2,}$').hasMatch(title)) {
       return _TitleCheck(false, 'title is punctuation/placeholder only');
@@ -225,6 +231,9 @@ class RealNewsValidator {
       'mosaique fm','almasryalyoum','google','facebook','twitter','instagram',
       'youtube','whatsapp','telegram','alaraby','alarabiya','sky news',
       'france 24','dw','dw.com','ap news','associated press','afp',
+      'direct tv','directv','sky','nbc','abc','cbs','fox','cnn international',
+      'euronews','al arabiya','al jazeera english','bein sports',
+      'bein sport','rt','rt france','trt','trt arabi','daazn','espn',
     };
     if (siteOnly.contains(tl.trim())) {
       return _TitleCheck(false, 'site-name-only title');
@@ -308,6 +317,37 @@ class RealNewsValidator {
       if (boilerplateRatio > 0.5) {
         return _ContentCheck(false, 'content appears to be boilerplate/nav/ads');
       }
+    }
+
+    // Section / category intro boilerplate (e.g. "Toute l'actualité sur le sujet...").
+    // These are category page descriptions, not real news articles.
+    final sectionIntroIndicators = [
+      'toute l actualité sur le sujet',
+      'toute lactualité sur le sujet',
+      'toute l’actualité sur le sujet',
+      'consultez l ensemble des articles',
+      'consultez lensemble des articles',
+      'consultez l’ensemble des articles',
+      'de la rubrique',
+      'publiés par',
+      'publies par',
+      'publiés par le',
+      'l ensemble des articles',
+      'lensemble des articles',
+      'l’ensemble des articles',
+      'actualités sur le sujet',
+      'actualites sur le sujet',
+      'toute lactualite sur le sujet',
+      'toute l actualite sur le sujet',
+    ];
+
+    int sectionIntroHits = 0;
+    for (final indicator in sectionIntroIndicators) {
+      if (tl.contains(indicator)) sectionIntroHits++;
+    }
+
+    if (sectionIntroHits >= 1) {
+      return _ContentCheck(false, 'content is section/category intro boilerplate');
     }
 
     // Real-news signal: must contain at least one verb-like or noun-dense signal.

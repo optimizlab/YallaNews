@@ -1,0 +1,1 @@
+D:\FLUTTER_PROJECTS\YallaNews\vendor\jni-1.1.2\src\CMakeLists.txt

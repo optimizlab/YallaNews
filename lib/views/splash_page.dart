@@ -39,7 +39,7 @@ class _SplashPageState extends State<SplashPage> {
     _backgroundInit();
     
     // Auto-download Gemma model if needed (no consent dialog required)
-    _autoDownloadModel();
+    // Defer heavy AI model download until the user explicitly requests AI features.
     
     if (mounted) {
       Navigator.of(context).pushReplacement(
@@ -52,7 +52,7 @@ class _SplashPageState extends State<SplashPage> {
   
   Future<void> _backgroundInit() async {
     try {
-      await AppSettings.instance.loadSettings();
+      // AppSettings already loaded in main(); only warm up categories here.
       await CategoryService.instance.loadCategories();
       await _aiService.initialize();
     } catch (_) {}

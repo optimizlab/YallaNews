@@ -290,11 +290,34 @@ class ServerApiService {
     return mapping.map((key, value) => MapEntry(key, value.toString()));
   }
 
-  static Future<List<Map<String, dynamic>>> getSources() async {
-    final data = await getJson('sources/list.php');
-    if (data['success'] != true) return [];
-    final sources = data['sources'] as List<dynamic>? ?? [];
-    return sources.map((s) => Map<String, dynamic>.from(s)).toList();
+  static Future<List<Map<String, dynamic>>> getSources({
+    String? countryCode,
+    String? language,
+  }) async {
+    final all = <Map<String, dynamic>>[];
+    int page = 1;
+    const int pageSize = 100;
+    while (true) {
+      final query = <String, String>{
+        'page': page.toString(),
+        'limit': pageSize.toString(),
+        if (countryCode != null && countryCode.isNotEmpty)
+          'country_code': countryCode,
+        if (language != null && language.isNotEmpty) 'language': language,
+      };
+      final data = await getJson('sources/list.php', query: query);
+      if (data['success'] != true) break;
+      final sources = data['sources'] as List<dynamic>? ?? [];
+      for (final s in sources) {
+        all.add(Map<String, dynamic>.from(s));
+      }
+      final total = int.tryParse('${data['total'] ?? 0}') ?? 0;
+      if (sources.length < pageSize || (total > 0 && all.length >= total)) {
+        break;
+      }
+      page++;
+    }
+    return all;
   }
 
   static Future<List<String>> getSourceUrls({
@@ -322,6 +345,7 @@ class ServerApiService {
     int? lastVisitedTimestamp,
   }) async {
     final query = <String, String>{
+      'limit': '100',
       if (countryCode != null && countryCode.isNotEmpty)
         'country_code': countryCode,
       if (language != null && language.isNotEmpty) 'language': language,
@@ -337,11 +361,71 @@ class ServerApiService {
     return sources.map((s) => Map<String, dynamic>.from(s)).toList();
   }
 
-  static Future<void> updateSourceCrawlTime(String sourceUrl) async {
-    await postJson('sources/update_crawl_time.php', {
+  static String? _crawlerDeviceId;
+
+  /// Unique identifier for this running app instance + device install.
+  /// Combines the persistent install ID with the current OS process ID so
+  /// even two app instances running on the same machine cannot hold the same
+  /// distributed crawl lock.
+  static Future<String> get crawlerDeviceId async {
+    if (_crawlerDeviceId != null) return _crawlerDeviceId!;
+    final sid = await sessionId;
+    _crawlerDeviceId = '${sid}_p$pid';
+    return _crawlerDeviceId!;
+  }
+
+  /// Attempts to atomically claim an exclusive distributed crawl lease for
+  /// [sourceUrl] on the server so no two devices or running apps crawl it
+  /// concurrently.
+  static Future<Map<String, dynamic>> claimSourceCrawl(
+    String sourceUrl, {
+    Object? id,
+    int leaseMs = 120000,
+    int cooldownMs = 0,
+  }) async {
+    final deviceId = await crawlerDeviceId;
+    final idStr = id?.toString() ?? '';
+    return await postJson('sources/claim_crawl.php', {
+      if (idStr.isNotEmpty && idStr != '0') 'id': idStr,
       'url': sourceUrl,
-      'last_crawled': DateTime.now().millisecondsSinceEpoch,
+      'device_id': deviceId,
+      'lease_ms': leaseMs,
+      'cooldown_ms': cooldownMs,
     });
+  }
+
+  /// Releases a distributed crawl lease without modifying `last_crawled`
+  /// (used when a crawl is aborted/cancelled before completion).
+  static Future<Map<String, dynamic>> releaseSourceCrawl(
+    String sourceUrl, {
+    Object? id,
+  }) async {
+    final deviceId = await crawlerDeviceId;
+    final idStr = id?.toString() ?? '';
+    return await postJson('sources/update_crawl_time.php', {
+      if (idStr.isNotEmpty && idStr != '0') 'id': idStr,
+      'url': sourceUrl,
+      'device_id': deviceId,
+      'release_only': true,
+    });
+  }
+
+  static Future<Map<String, dynamic>> updateSourceCrawlTime(
+    String sourceUrl, {
+    Object? id,
+    int? lastCrawled,
+  }) async {
+    final deviceId = await crawlerDeviceId;
+    final idStr = id?.toString() ?? '';
+    final rawTs = lastCrawled ?? DateTime.now().millisecondsSinceEpoch;
+    final tsMs = rawTs > 0 && rawTs < 100000000000 ? rawTs * 1000 : rawTs;
+    final response = await postJson('sources/update_crawl_time.php', {
+      if (idStr.isNotEmpty && idStr != '0') 'id': idStr,
+      'url': sourceUrl,
+      'device_id': deviceId,
+      'last_crawled': tsMs,
+    });
+    return response;
   }
 
   static Future<void> updateSourceScore(String sourceUrl, double score) async {
@@ -448,6 +532,17 @@ class ServerApiService {
   ) async {
     return await postJson('users/update.php?id=$userId', {
       'preferredlanguage': languageCode,
+    });
+  }
+
+  /// Update the authenticated user's password.
+  static Future<Map<String, dynamic>> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    return await postJson('auth/change_password.php', {
+      'current_password': currentPassword,
+      'new_password': newPassword,
     });
   }
 

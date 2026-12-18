@@ -36,9 +36,12 @@ CREATE TABLE `yn_sources` (
   `status` VARCHAR(32) DEFAULT 'published',
   `score` DECIMAL(3,2) DEFAULT 0.00,
   `last_crawled` BIGINT DEFAULT NULL,
+  `crawl_locked_by` VARCHAR(128) DEFAULT NULL,
+  `crawl_locked_until` BIGINT DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `idx_sources_status` (`status`),
   KEY `idx_sources_category` (`category`),
+  KEY `idx_sources_last_crawled` (`last_crawled`),
   CONSTRAINT `fk_sources_category` FOREIGN KEY (`category`) REFERENCES `yn_categories`(`id`) ON DELETE SET NULL ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

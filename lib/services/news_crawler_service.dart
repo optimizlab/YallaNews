@@ -11,6 +11,7 @@ import 'news_api_service.dart';
 import 'news_uri_parser.dart';
 import 'arabic_normalizer.dart';
 import 'tiny_llm_service.dart';
+import 'msn_image_fetcher.dart';
 import 'yalla_engine_service.dart';
 
 typedef ArticleValidator = bool Function(NewsModel article);
@@ -220,6 +221,9 @@ class NewsCrawlerService {
 
           NewsModel article = NewsModel.fromJson(result, url);
           article = _applyPipeline(article, source);
+
+          // Enrich the content story with contextual images from search engines.
+          article = await _enrichContentWithImages(article);
 
           final validationErrors = _validateArticle(article);
           if (validationErrors.isNotEmpty) {
@@ -445,10 +449,18 @@ class NewsCrawlerService {
               (newArticles.length - deduped.length);
 
           if (deduped.isNotEmpty && autoPush) {
-            final pushed = await pushArticlesToServer(deduped);
+            final enriched = <NewsModel>[];
+            for (final a in deduped) {
+              try {
+                enriched.add(await _enrichContentWithImages(a));
+              } catch (_) {
+                enriched.add(a);
+              }
+            }
+            final pushed = await pushArticlesToServer(enriched);
             if (pushed) {
               report['articlesPushed'] =
-                  (report['articlesPushed'] as int) + deduped.length;
+                  (report['articlesPushed'] as int) + enriched.length;
             } else {
               (report['errors'] as List<String>).add(
                 'Push failed for NewsAPI.org',
@@ -480,6 +492,59 @@ class NewsCrawlerService {
     return current.copyWith(
       category: current.category.isEmpty ? source.category : current.category,
     );
+  }
+
+  /// Enhances a crawled article's content story with contextual images fetched
+  /// from search engines using paragraph briefings. Image count and placement
+  /// are random and scale with content length. Failures never block the crawl.
+  Future<NewsModel> _enrichContentWithImages(NewsModel article) async {
+    final content = article.content.isNotEmpty
+        ? article.content
+        : article.summary;
+    debugPrint(
+        '[CRAWLER_ENRICH] url=${article.url} contentLen=${content.trim().length}');
+    if (content.trim().length < 200) {
+      debugPrint('[CRAWLER_ENRICH] content too short (<200), skipping');
+      return article;
+    }
+
+    // Skip if content already carries inline images.
+    if (RegExp(r'<img\s+src=', caseSensitive: false).hasMatch(content)) {
+      debugPrint('[CRAWLER_ENRICH] content already has images, skipping');
+      return article;
+    }
+
+    final paragraphs = content
+        .split(RegExp(r'\n\s*\n|\n{2,}'))
+        .map((p) => p.trim())
+        .where((p) => p.isNotEmpty)
+        .toList();
+    debugPrint('[CRAWLER_ENRICH] paragraphs=${paragraphs.length}');
+    if (paragraphs.length < 2) {
+      debugPrint('[CRAWLER_ENRICH] fewer than 2 paragraphs, skipping');
+      return article;
+    }
+
+    try {
+      final injected = await enrichParagraphsWithContextualImages(
+        paragraphs,
+        fallbackTitle: article.title,
+        category: article.category,
+        maxImages: 3,
+      );
+      debugPrint('[CRAWLER_ENRICH] injected=${injected.length} images');
+      if (injected.isEmpty) return article;
+
+      final enrichedHtml =
+          buildEnrichedContentHtml(paragraphs, injected);
+      debugPrint('[CRAWLER_ENRICH] enrichedHtmlLen=${enrichedHtml.length}');
+      if (enrichedHtml.isEmpty) return article;
+
+      return article.copyWith(content: enrichedHtml);
+    } catch (e) {
+      debugPrint('[CRAWLER_ENRICH] error=$e');
+      return article;
+    }
   }
 
   List<String> _validateArticle(NewsModel article) {
@@ -593,6 +658,32 @@ class NewsCrawlerService {
 
     // Content must have narrative sentence structure, not just labels.
     if (content.length < 80 && summary.length < 60) return false;
+
+    // Reject section / category intro boilerplate (e.g. "Toute l'actualité sur le sujet...").
+    final contentLower = content.toLowerCase();
+    final sectionIntroIndicators = <String>[
+      'toute l actualité sur le sujet',
+      'toute lactualité sur le sujet',
+      'toute l’actualité sur le sujet',
+      'consultez l ensemble des articles',
+      'consultez lensemble des articles',
+      'consultez l’ensemble des articles',
+      'de la rubrique',
+      'publiés par',
+      'publies par',
+      'publiés par le',
+      'l ensemble des articles',
+      'lensemble des articles',
+      'l’ensemble des articles',
+      'actualités sur le sujet',
+      'actualites sur le sujet',
+      'toute lactualite sur le sujet',
+      'toute l actualite sur le sujet',
+    ];
+    for (final indicator in sectionIntroIndicators) {
+      if (contentLower.contains(indicator)) return false;
+    }
+
     final hasSentenceEnding = content.contains('.') ||
         content.contains('؟') ||
         content.contains('!') ||
